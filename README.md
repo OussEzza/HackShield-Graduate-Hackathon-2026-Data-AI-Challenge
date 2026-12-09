@@ -1,75 +1,204 @@
-# VeriClaim Hackathon
+# VeriClaim — Prototype de Triage et d'Arbitrage Automobile (Squad ONEX)
 
-VeriClaim est un prototype de tri et d'arbitrage de sinistres d'assurance. Le systeme recoit un dossier de sinistre automobile et produit une decision traceable, un score de risque de fraude et un projet de lettre.
+**HackShield Graduate Hackathon E2 — Track Data & IA (2026)**
+**Branche de rendu :** `BRANCH_ONEX`
 
-Ce depot est le kit de depart des equipes. Il contient le sujet, le perimetre recommande, les contrats d'echange, un dossier de demonstration et la grille d'evaluation.
+VeriClaim est un prototype modulaire de traitement de sinistres automobiles qui transforme un dossier entrant (formulaire JSON, images de dommages SVG/PNG/JPEG, devis de réparation PDF/TXT et contrat d'assurance) en une décision explicable, vérifiable et strictement traçable (`covered`, `not_covered`, `human_review`), accompagnée d'un score de risque de fraude explicable et d'un projet de courrier.
 
-## Demarrage rapide
+Documentation de cadrage du kit de départ conservée à la racine :
+[BRIEF.md](BRIEF.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [DATASETS.md](DATASETS.md) · [EVALUATION.md](EVALUATION.md) · [EVALUATOR_GUIDE.md](EVALUATOR_GUIDE.md) · [RESULTS_EXPECTATIONS.md](RESULTS_EXPECTATIONS.md) · [SUBMISSION.md](SUBMISSION.md) · [COLLABORATION.md](COLLABORATION.md)
 
-1. Lire [BRIEF.md](BRIEF.md), puis choisir un niveau d'ambition.
-2. Prendre connaissance du contrat [contracts/evidence-store.schema.json](contracts/evidence-store.schema.json).
-3. Executer la chaine sur [data/sample-claim](data/sample-claim/).
-4. Mesurer le resultat avec [EVALUATION.md](EVALUATION.md).
-5. Pour noter les equipes, suivre [EVALUATOR_GUIDE.md](EVALUATOR_GUIDE.md).
-6. Completer [SUBMISSION.md](SUBMISSION.md) avant la soutenance.
-7. Pour le workflow des branches et les acces directs, suivre [COLLABORATION.md](COLLABORATION.md).
-8. Pour les resultats et metriques a fournir, suivre [RESULTS_EXPECTATIONS.md](RESULTS_EXPECTATIONS.md).
+---
 
-## Travail demande aux equipes
+## Architecture et flux de traitement
 
-Construire un prototype qui transforme un dossier de sinistre automobile en decision exploitable et verifiable.
-
-Le prototype doit au minimum :
-
-- recevoir et valider un dossier de sinistre ;
-- analyser au moins deux modalites, par exemple formulaire + image ou formulaire + document ;
-- produire des conclusions structurees dans l'EvidenceStore ;
-- rechercher les clauses pertinentes du contrat et citer les preuves utilisees ;
-- calculer un score de risque de fraude avec des signaux explicables ;
-- prendre une decision ou orienter le dossier vers une revue humaine ;
-- gerer au moins un fichier manquant, une information contradictoire ou une sortie invalide ;
-- fournir une demonstration, des tests et des mesures ;
-- documenter les choix techniques, les limites, la latence et le cout estime.
-
-Les equipes peuvent choisir le niveau de base, intermediaire ou avance decrit dans [BRIEF.md](BRIEF.md). Elles doivent privilegier une chaine complete et mesuree plutot qu'une couverture superficielle de toutes les modalites.
-
-## Dataset principal recommande
-
-Le projet recommande **VehiDE** pour l'analyse des dommages automobiles. Il contient environ 13 945 photos haute resolution et plus de 32 000 instances annotees. La page du dataset indique une licence Apache 2.0. Les instructions de telechargement reproductibles sont dans [data/vehide/README.md](data/vehide/README.md).
-
-Les images ne sont pas incluses dans GitHub en raison de leur taille ; chaque equipe les telecharge localement.
-
-Le pack de cas synthetiques inclut aussi des declarations, polices, clauses de contrat et resultats attendus pour tester le flux complet : [data/synthetic-dataset/README.md](data/synthetic-dataset/README.md).
-
-
-
-## Principes non negociables
-
-- Les donnees de demonstration sont synthetiques : ne jamais deposer de donnees personnelles reelles.
-- L'arbitre ne lit que l'EvidenceStore, jamais les pieces brutes.
-- Toute affirmation de decision doit citer un `evidence_id` existant.
-- Une sortie invalide doit etre rejetee explicitement et rester observable.
-- Les secrets restent dans un fichier `.env` local et ne sont jamais commites.
-
-## Structure
+L'orchestrateur ([`VeriClaimOrchestrator`](src/vericlaim/pipeline/orchestrator.py)) est entièrement écrit en Python déterministe : aucun modèle de langage ne décide dynamiquement quelles étapes de sécurité ou de validation sont exécutées.
 
 ```text
-BRIEF.md                 Sujet et objectifs
-ARCHITECTURE.md          Architecture cible et flux de demo
-DATASETS.md              Donnees autorisees et regles de confidentialite
-EVALUATION.md            Mesures et grille de notation
-SUBMISSION.md            Checklist de rendu des equipes
-EVALUATOR_GUIDE.md       Procedure de notation commune
-contracts/               Contrats JSON de l'interface entre agents
-data/sample-claim/       Dossier synthetique de demonstration
-data/synthetic-dataset/  Cas, polices et contrat synthetiques
-data/vehide/             Instructions pour le dataset image principal
+Dossier entrant (JSON + images + devis PDF/TXT)
+   |
+   v
+Validation securite & schema (extensions, MIME, magic bytes, anti-traversee)
+   |
+   v
+Classification deterministe (domaine auto + modalites)
+   |
+   +---------------------------+---------------------------+
+   v                           v                           v
+FormExtractor           ImageExtractor              DocumentExtractor
+(formulaire JSON)       (SVG defusedxml /           (PDF pdfplumber /
+                         OpenCV qualite + CV)        TXT devis)
+   +---------------------------+---------------------------+
+                               |
+                               v
+             EvidenceStore (valide vs evidence-store.schema.json)
+                               |
+            +------------------+------------------+
+            v                                     v
+      PolicyAnalyzer                        ConsistencyAuditor
+   (TF-IDF + regles C-01..C-05)            (dates, montants, zones)
+            |                                     |
+            +------------------+------------------+
+                               v
+                        FraudRiskEngine
+                (signaux ponderes & explicables)
+                               |
+                               v
+                         BlindArbiter
+        (AUCUN acces aux fichiers bruts ; citations ev-*/C-* verifiees)
+                               |
+            +------------------+------------------+
+            v                  v                  v
+         covered          not_covered        human_review / fraud_review
+                               |
+                               v
+             Courrier assure + Telemetrie + Interface Streamlit / API FastAPI
 ```
 
-## Services optionnels
+### Garanties architecturales non négociables
 
-Une implementation locale est acceptable. Les services suivants sont facultatifs : un fournisseur LLM, Supabase pour la persistance et Langfuse pour la tracabilite. Les equipes doivent documenter leurs choix et les limites de leur prototype.
+1. **Frontière `EvidenceStore` :** Toutes les preuves extraites sont normalisées selon [contracts/evidence-store.schema.json](contracts/evidence-store.schema.json) (`ev-[a-z0-9-]+`) et validées par `jsonschema` Draft 2020-12 avant arbitrage.
+2. **Arbitre aveugle (`BlindArbiter`) :** [src/vericlaim/decision/arbiter.py](src/vericlaim/decision/arbiter.py) n'importe aucune bibliothèque d'accès disque ou média (`os`, `pathlib`, `PIL`, `cv2`, `pdfplumber`) et ne reçoit que l'`EvidenceStore` et les résultats structurés d'analyse. Ce point est vérifié par test AST et par test d'exécution après suppression des pièces brutes.
+3. **Contrôle strict des citations :** [src/vericlaim/decision/citation_validator.py](src/vericlaim/decision/citation_validator.py) rejette toute décision citant un `evidence_id` ou une clause `C-*` inexistant(e) (`citation_invalid`) et bascule en mode sûr (`human_review`).
+4. **Repli local reproductible :** Le chemin par défaut (`LLM_PROVIDER=local`) fonctionne sans clé API ni GPU, à coût nul, avec des limites explicitement documentées. Un fournisseur OpenAI-compatible optionnel est pris en charge derrière une interface abstraite avec validation Pydantic stricte et repli en cas d'indisponibilité ou de JSON invalide.
 
-## Licence des donnees
+---
 
-Chaque equipe doit verifier la licence des jeux de donnees externes utilises et l'indiquer dans sa presentation. Le dossier `data/sample-claim` est synthetique et fourni uniquement pour la demonstration.
+## Technologies utilisées
+
+- **Python 3.11+ (testé sur 3.13.5)**, **Pydantic v2**, **pydantic-settings**, **jsonschema**
+- **FastAPI** + **Uvicorn** (API REST de traitement et d'upload sécurisé)
+- **Streamlit** + **Pandas** (interface gestionnaire de démonstration)
+- **pdfplumber** (extraction texte multi-pages de devis PDF) & **defusedxml** (analyse sécurisée SVG sans risque XXE)
+- **OpenCV (`opencv-python-headless`)** + **Pillow** + **NumPy** (contrôle qualité netteté/luminosité/résolution et détection heuristique locale de zones endommagées)
+- **scikit-learn (`TfidfVectorizer`)** (classement lexical des clauses sur le petit corpus contractuel, couplé à une vérification déterministe)
+- **pytest**, **Ruff**, **Bandit**, **pip-audit**, **Matplotlib**, **fpdf2**
+
+---
+
+## Structure du projet
+
+```text
+├── contracts/
+│   └── evidence-store.schema.json     # Contrat JSON Schema officiel
+├── data/
+│   ├── sample-claim/                  # Dossier de demonstration CLM-DEMO-001
+│   ├── synthetic-dataset/             # 4 dossiers synthetiques, polices et contrat C-01..C-05
+│   └── vehide/README.md               # Instructions d'acquisition locale de VehiDE (Apache 2.0)
+├── report/
+│   └── Rapport_VeriClaim_ONEX.pdf     # Rapport technique final
+├── results/
+│   ├── example-decision.json          # Sortie structuree CLM-SYN-001
+│   ├── synthetic-decisions.json       # Decisions sur CLM-SYN-001..004
+│   ├── evaluation-summary.json        # Metriques completes machine-readable
+│   ├── evaluation-report.md           # Synthese lisible des evaluations
+│   └── figures/                       # Diagramme d'architecture et graphiques d'evaluation
+├── src/vericlaim/
+│   ├── analysis/                      # policy_engine.py, consistency_auditor.py, fraud_engine.py
+│   ├── api/                           # app.py (FastAPI)
+│   ├── decision/                      # arbiter.py, citation_validator.py, letter_generator.py
+│   ├── evaluation/                    # benchmark_cases.py, runner.py
+│   ├── extractors/                    # form, document, image, vehide_adapter
+│   ├── ingestion/                     # loader, validator, classifier
+│   ├── pipeline/                      # orchestrator.py
+│   ├── providers/                     # base, local_provider, openai_provider
+│   ├── ui/                            # streamlit_app.py
+│   ├── config.py
+│   ├── evidence_store.py
+│   ├── logging_utils.py
+│   ├── schemas.py
+│   └── security.py
+├── tests/                             # 24 tests automatises (pytest)
+├── pyproject.toml
+├── requirements.txt
+└── .env.example
+```
+
+---
+
+## Installation et configuration
+
+```powershell
+# 1. Cloner le fork sur la branche d'equipe
+git clone -b BRANCH_ONEX https://github.com/OussEzza/HackShield-Graduate-Hackathon-2026-Data-AI-Challenge.git
+cd HackShield-Graduate-Hackathon-2026-Data-AI-Challenge
+
+# 2. Creer un environnement virtuel et installer les dependances
+uv venv .venv --system-site-packages
+uv pip install --python .\.venv\Scripts\python.exe -e ".[dev]"
+# Alternative sans uv :
+# python -m venv .venv ; .\.venv\Scripts\Activate.ps1 ; pip install -e ".[dev]"
+
+# 3. Configurer les variables locales (aucune cle requise en mode local)
+Copy-Item .env.example .env
+```
+
+Le fichier `.env` reste strictement local et figure dans `.gitignore`. Par défaut, `LLM_PROVIDER=local` exécute toute la chaîne localement sur CPU sans appel réseau.
+
+---
+
+## Exécution de l'application, des tests et des évaluations
+
+### Lancer l'interface de démonstration (Streamlit)
+
+```powershell
+.\.venv\Scripts\python.exe -m streamlit run src/vericlaim/ui/streamlit_app.py
+```
+
+L'interface permet :
+- d'exécuter les cas officiels (`CLM-DEMO-001`, `CLM-SYN-001` à `CLM-SYN-004`) ;
+- de déclencher des perturbations en direct (devis manquant, devis antidaté + montant gonflé, image PNG corrompue) ;
+- d'importer un dossier personnalisé (`claim.json` + images + devis PDF/TXT).
+
+### Lancer l'API REST (FastAPI)
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn vericlaim.api.app:app --host 127.0.0.1 --port 8000
+```
+
+Endpoints : `GET /health`, `GET /cases`, `POST /claims/process`, `POST /claims/upload`.
+
+### Lancer la suite de tests automatisés et la qualité logicielle
+
+```powershell
+.\.venv\Scripts\pytest.exe -v
+.\.venv\Scripts\ruff.exe check src tests
+.\.venv\Scripts\ruff.exe format --check src tests
+.\.venv\Scripts\bandit.exe -r src -ll
+```
+
+### Reproduire les métriques d'évaluation
+
+```powershell
+.\.venv\Scripts\python.exe -m vericlaim.evaluation
+```
+
+---
+
+## Résultats mesurés (synthèse)
+
+Les mesures complètes sont enregistrées dans [results/evaluation-summary.json](results/evaluation-summary.json) et [results/evaluation-report.md](results/evaluation-report.md).
+
+| Jeu de test | Cas | Exactitude décision | Exactitude routage | Taux revue humaine | Citations valides | Fraude F1 | Latence moy. / p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Jeu synthétique officiel (`CLM-SYN-001..004`) | 4 | 100.0% | 100.0% | 50.0% | 100.0% | 1.00 | 9.77 ms / 21.55 ms |
+| Jeu holdout synthétique (PDF + PNG générés) | 13 | 92.3% | 92.3% | 46.2% | 100.0% | 1.00 | 37.72 ms / 80.88 ms |
+| Suite de perturbations & sécurité | 10 | 100.0% | 100.0% | 100.0% | 100.0% | 1.00 | 41.24 ms / 79.25 ms |
+
+*Note méthodologique : ces jeux comportent un nombre limité de cas synthétiques (4 cas de référence, 13 cas holdout, 10 perturbations) et valident la cohérence logicielle et contractuelle du prototype plutôt qu'une généralisation statistique en production.*
+
+---
+
+## Jeux de données et licences
+
+- **Jeu synthétique fourni (`data/sample-claim/`, `data/synthetic-dataset/`) :** données fictives fournies avec le kit de départ, sans données personnelles.
+- **VehiDE (recommandé pour la vision automobile) :** environ 13 945 photos haute résolution et >32 000 instances annotées sous licence **Apache 2.0** (source Kaggle, ~2.35 Go). Conformément aux consignes, le dataset brut n'est pas commité dans GitHub ; les instructions de téléchargement local figurent dans [data/vehide/README.md](data/vehide/README.md) et un adaptateur VIA JSON prêt pour l'entraînement GPU (Colab) est fourni dans [src/vericlaim/extractors/vehide_adapter.py](src/vericlaim/extractors/vehide_adapter.py).
+
+---
+
+## Limites connues
+
+1. **Analyse d'images matricielles locale :** sur CPU local sans poids YOLO/VehiDE téléchargés ni VLM externe, l'analyseur OpenCV (`LocalOpenCVVisionProvider`) mesure la qualité (résolution, flou Laplacien, luminosité) et des indices de saillance, mais ne localise pas finement chaque pièce de carrosserie (contrairement aux illustrations SVG structurées ou à un modèle entraîné sur VehiDE).
+2. **Modalité audio :** le schéma `EvidenceStore` accepte `source_type="audio"`, mais la transcription vocale (Whisper) n'est pas activée dans cette version CPU afin de garantir une chaîne fiable, testée et rapide sur les modalités formulaire, image et document PDF/TXT.
+3. **Sur-escalade prudente sur chocs d'angle :** comme observé sur le cas `CLM-HLD-013`, un choc touchant deux zones adjacentes (ex. pare-chocs avant et aile avant gauche) déclenche par prudence une revue humaine pour discordance de zone.
+4. **Artefact du jeu synthétique `CLM-SYN-004` :** le cas de départ réutilise `repair-estimate.txt` (1 850 EUR, 2026-11-18) pour une panne mécanique déclarée à 3 100 EUR le 2026-11-28. Le moteur applique une pondération réduite (facteur d'exposition `0.20`) sur les sinistres exclus au titre de `C-02` (exposition financière nulle) afin d'éviter un faux positif de fraude tout en conservant une trace d'audit.
