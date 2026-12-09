@@ -72,3 +72,34 @@ def test_api_upload_valid_and_rejects_disallowed_extension(tmp_path: Path) -> No
         files=[("files", ("malware.exe", b"MZ...", "application/octet-stream"))],
     )
     assert bad_res.status_code == 400
+
+
+def test_api_submit_form_without_raw_json(tmp_path: Path) -> None:
+    client = TestClient(create_app(Settings()))
+    img_path = tmp_path / "left-side.png"
+    pdf_path = tmp_path / "estimate.pdf"
+    create_raster_vehicle_photo(img_path, damaged=True)
+    create_pdf_estimate(
+        pdf_path, "DEV-FORM-1", "VC-01", "portiere avant gauche", 2000.0, "2026-10-02"
+    )
+
+    res = client.post(
+        "/claims/submit-form",
+        data={
+            "claim_id": "CLM-FORM-001",
+            "policy_id": "POL-SYN-AUTO-001",
+            "incident_date": "2026-10-01",
+            "incident_type": "collision",
+            "description": "Choc lateral gauche en stationnement.",
+            "estimated_amount_eur": "2000",
+            "location": "Casablanca",
+        },
+        files=[
+            ("files", ("left-side.png", img_path.read_bytes(), "image/png")),
+            ("files", ("estimate.pdf", pdf_path.read_bytes(), "application/pdf")),
+        ],
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["decision"]["decision"] == "covered"
+    assert body["decision"]["eligible_amount_eur"] == 1700.0

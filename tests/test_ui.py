@@ -10,7 +10,7 @@ from streamlit.testing.v1 import AppTest
 from vericlaim.config import Settings
 
 
-def test_streamlit_app_renders_official_cases_without_exception(
+def test_streamlit_app_renders_form_and_official_cases_without_exception(
     tmp_path: Path,
     monkeypatch: MonkeyPatch,
 ) -> None:
@@ -22,12 +22,22 @@ def test_streamlit_app_renders_official_cases_without_exception(
     at = AppTest.from_file(str(app_path), default_timeout=45)
     at.run()
     assert not at.exception
+
+    # Default mode is "Nouveau sinistre (Formulaire)" -> submit default form
+    assert len(at.button) >= 1
+    at.button[0].click().run()
+    assert not at.exception
     assert len(at.metric) >= 4
 
-    # Switch to CLM-SYN-003 (fraud_review)
-    at.sidebar.selectbox[0].set_value("CLM-SYN-003").run()
+    # Switch navigation radio to "Dossiers synthetiques officiels"
+    at.sidebar.radio[0].set_value("Dossiers synthetiques officiels").run()
+    assert not at.exception
+    assert len(at.metric) >= 4
+
+    # Switch to CLM-SYN-003 (fraud_review -> triggers Human Review workflow panel)
+    at.sidebar.selectbox[1].set_value("CLM-SYN-003").run()
     assert not at.exception
 
     # Switch to CLM-SYN-002 (human_review)
-    at.sidebar.selectbox[0].set_value("CLM-SYN-002").run()
+    at.sidebar.selectbox[1].set_value("CLM-SYN-002").run()
     assert not at.exception

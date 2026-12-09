@@ -14,7 +14,11 @@ from PIL import Image, UnidentifiedImageError
 
 from vericlaim.config import IMAGE_QUALITY
 from vericlaim.evidence_store import make_evidence_slug
-from vericlaim.providers.base import VisionProvider
+from vericlaim.providers.base import (
+    ProviderOutputValidationError,
+    ProviderUnavailableError,
+    VisionProvider,
+)
 from vericlaim.providers.local_provider import LocalOpenCVVisionProvider
 from vericlaim.schemas import EvidenceItem, PipelineErrorCode, ValidatedAttachment
 
@@ -188,25 +192,56 @@ def _extract_raster_evidence(
             warnings=[quality_reason or f"Qualite insuffisante pour {path.name}."],
         )
 
-    analysis = vision_provider.analyze_image(path)
+    try:
+        analysis = vision_provider.analyze_image(path)
+    except (ProviderUnavailableError, ProviderOutputValidationError, Exception) as exc:
+        item = EvidenceItem(
+            evidence_id=f"ev-image-{slug}-failed",
+            source_type="image",
+            source_ref=f"{path.name}#vision-error",
+            claim=(f"Echec d'analyse visuelle de '{path.name}' via {vision_provider.name} : {exc}"),
+            confidence=0.1,
+            attributes={
+                "format": path.suffix.lower().lstrip("."),
+                "quality_passed": True,
+                "provider": vision_provider.name,
+                "error": str(exc),
+                **quality_metrics,
+            },
+        )
+        return ImageExtractionOutput(
+            evidences=[item],
+            error_codes=["extraction_failed"],
+            warnings=[str(exc)],
+        )
+
     zone_label, inferred_code = _infer_zone_from_text("", path.name)
-    zone_out = zone_label if inferred_code != "unspecified" else analysis["zone"]
+    provider_zone_code = str(analysis.get("zone_code") or "unspecified")
+    final_zone_code = inferred_code if inferred_code != "unspecified" else provider_zone_code
+    zone_out = zone_label if inferred_code != "unspecified" else str(analysis["zone"])
+    description = analysis.get("description")
+    claim_text = (
+        f"Analyse visuelle de '{path.name}' ({vision_provider.name}) : severite estimee "
+        f"'{analysis['severity']}' (zone : {zone_out})."
+    )
+    if description:
+        claim_text = f"{claim_text} {description}"
 
     item = EvidenceItem(
         evidence_id=f"ev-image-{slug}",
         source_type="image",
-        source_ref=f"{path.name}#{inferred_code}",
-        claim=(
-            f"Analyse visuelle de '{path.name}' : severite estimee '{analysis['severity']}' "
-            f"(zone : {zone_out})."
-        ),
+        source_ref=f"{path.name}#{final_zone_code}",
+        claim=claim_text,
         confidence=float(analysis["confidence"]),
         attributes={
             "format": path.suffix.lower().lstrip("."),
             "quality_passed": True,
             "zone": zone_out,
-            "zone_code": inferred_code,
+            "zone_code": final_zone_code,
             "severity": analysis["severity"],
+            "damage_types": analysis.get("damage_types", []),
+            "detections": analysis.get("detections", []),
+            "description": description,
             "provider": vision_provider.name,
             "edge_density": analysis.get("edge_density"),
             "anomaly_ratio": analysis.get("anomaly_ratio"),

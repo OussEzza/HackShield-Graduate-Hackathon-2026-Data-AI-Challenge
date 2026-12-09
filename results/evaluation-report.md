@@ -6,7 +6,7 @@
 - Exactitude du routage : **100.0%**
 - Taux de revue humaine : **50.0%**
 - Citations valides : **100.0%**
-- Latence moyenne / p95 : **14.53 ms** / **30.76 ms**
+- Latence moyenne / p95 : **49.56 ms** / **61.15 ms**
 
 | Dossier | Attendu | Obtenu | Route | Fraude | Montant | Citations requises OK |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -22,7 +22,7 @@
 - Taux de revue humaine : **46.2%**
 - Fraude — Precision: **1.00**, Rappel: **1.00**, F1: **1.00**
 - Extraction exact-match (date + montant devis) : **100.0%**
-- Latence moyenne / p95 : **26.86 ms** / **55.38 ms**
+- Latence moyenne / p95 : **185.40 ms** / **338.44 ms**
 
 ## 3. Suite de perturbations & robustesse (n=10)
 

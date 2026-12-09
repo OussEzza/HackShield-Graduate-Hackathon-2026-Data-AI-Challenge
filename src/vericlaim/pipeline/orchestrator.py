@@ -32,6 +32,7 @@ from vericlaim.extractors.form_extractor import infer_incident_type
 from vericlaim.ingestion import load_policies_catalog, validate_claim_input
 from vericlaim.logging_utils import configure_logging
 from vericlaim.providers import (
+    GeminiMultimodalProvider,
     LLMProvider,
     OpenAICompatibleProvider,
     VisionProvider,
@@ -64,7 +65,9 @@ class VeriClaimOrchestrator:
         self.logger = logging.getLogger("vericlaim.orchestrator")
 
         self.llm_provider = llm_provider or build_llm_provider(self.settings)
-        self.vision_provider = vision_provider or build_vision_provider()
+        self.vision_provider = vision_provider or build_vision_provider(
+            self.settings, self.llm_provider
+        )
 
         clauses = load_contract_clauses(self.settings.contract_path)
         policies = load_policies_catalog(self.settings.synthetic_dir / "policies.json")
@@ -119,7 +122,7 @@ class VeriClaimOrchestrator:
                     if code not in error_codes:
                         error_codes.append(code)
             elif att.modality in {"document_pdf", "document_text"}:
-                doc_out = extract_document_evidences(att)
+                doc_out = extract_document_evidences(att, llm_provider=self.llm_provider)
                 builder.extend(doc_out.evidences)
                 for code in doc_out.error_codes:
                     if code not in error_codes:
@@ -238,19 +241,20 @@ class VeriClaimOrchestrator:
         )
 
         total_ms = round((time.perf_counter() - total_start) * 1000, 3)
-        uses_remote = isinstance(self.llm_provider, OpenAICompatibleProvider) and (
-            self.llm_provider.is_available()
+        uses_remote = (
+            isinstance(self.llm_provider, (OpenAICompatibleProvider, GeminiMultimodalProvider))
+            and self.llm_provider.is_available()
         )
         schema_retries = (
             self.llm_provider.schema_retries
-            if isinstance(self.llm_provider, OpenAICompatibleProvider)
+            if isinstance(self.llm_provider, (OpenAICompatibleProvider, GeminiMultimodalProvider))
             else 0
         )
 
         telemetry = ProcessingTelemetry(
             total_duration_ms=total_ms,
             stage_metrics=stage_metrics,
-            provider_mode=self.llm_provider.name,
+            provider_mode=f"{self.llm_provider.name} | vision:{self.vision_provider.name}",
             estimated_cost_usd=ESTIMATED_LLM_COST_PER_CLAIM_USD
             if uses_remote
             else ESTIMATED_LOCAL_COST_USD,

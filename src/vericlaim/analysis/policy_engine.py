@@ -6,9 +6,7 @@ import re
 from datetime import date
 from pathlib import Path
 
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.metrics.pairwise import cosine_similarity
-
+from vericlaim.analysis.policy_rag import ClauseRetrievalScore, HybridPolicyRAG
 from vericlaim.evidence_store import EvidenceStoreBuilder, make_evidence_slug
 from vericlaim.schemas import (
     EvidenceItem,
@@ -60,35 +58,30 @@ def normalize_coverage_tokens(raw_coverages: list[str]) -> set[str]:
 
 
 class PolicyAnalyzer:
-    """Retrieves exact policy clauses via TF-IDF + deterministic verification.
+    """Retrieves exact policy clauses via Hybrid RAG (BM25 + TF-IDF + RRF) + deterministic rules.
 
-    TF-IDF cosine similarity over the small 5-clause contract corpus avoids heavy
-    external embedding dependencies while deterministic rule checks guarantee zero
-    hallucinated clauses, exclusions, or deductibles.
+    Hybrid lexical retrieval surfaces relevant clauses transparently while deterministic
+    rule checks guarantee zero hallucinated clauses, exclusions, or deductibles.
     """
 
     def __init__(self, clauses: list[PolicyClause], policies: dict[str, PolicyRecord]) -> None:
         self._clauses_by_id: dict[str, PolicyClause] = {c.clause_id: c for c in clauses}
         self._clauses: list[PolicyClause] = clauses
         self._policies: dict[str, PolicyRecord] = policies
-        self._vectorizer = TfidfVectorizer(ngram_range=(1, 2), lowercase=True)
-        corpus = [f"{c.title} {c.text}" for c in clauses]
-        self._clause_matrix = self._vectorizer.fit_transform(corpus) if corpus else None
+        self._rag = HybridPolicyRAG(clauses)
 
     @property
     def valid_clause_ids(self) -> set[str]:
         return set(self._clauses_by_id.keys())
 
+    def retrieve_clause_scores(self, query_text: str) -> dict[str, ClauseRetrievalScore]:
+        """Return BM25, TF-IDF, and RRF scores for each contract clause."""
+        return self._rag.retrieve(query_text)
+
     def rank_clauses(self, query_text: str) -> dict[str, float]:
-        """Compute lexical TF-IDF relevance scores for each contract clause."""
-        if not self._clauses or self._clause_matrix is None or not query_text.strip():
-            return {c.clause_id: 0.0 for c in self._clauses}
-        q_vec = self._vectorizer.transform([query_text])
-        sims = cosine_similarity(q_vec, self._clause_matrix)[0]
-        return {
-            self._clauses[idx].clause_id: round(float(sims[idx]), 4)
-            for idx in range(len(self._clauses))
-        }
+        """Compute hybrid RRF relevance scores for each contract clause."""
+        scores = self._rag.retrieve(query_text)
+        return {cid: item.rrf_score for cid, item in scores.items()}
 
     def resolve_policy(
         self,
@@ -266,7 +259,7 @@ class PolicyAnalyzer:
                 active_on_date = None
 
         query = f"{incident_type} {description} collision mechanical failure evidence deductible"
-        scores = self.rank_clauses(query)
+        rag_scores = self.retrieve_clause_scores(query)
 
         missing_reasons: list[str] = []
         if incident_type == "collision":
@@ -335,16 +328,34 @@ class PolicyAnalyzer:
             )
 
         matched_clauses = [
-            self._clauses_by_id[cid].model_copy(update={"relevance_score": scores.get(cid, 0.0)})
+            self._clauses_by_id[cid].model_copy(
+                update={
+                    "relevance_score": rag_scores[cid].rrf_score if cid in rag_scores else 0.0,
+                    "bm25_score": rag_scores[cid].bm25_score if cid in rag_scores else 0.0,
+                    "tfidf_score": rag_scores[cid].tfidf_score if cid in rag_scores else 0.0,
+                    "rrf_score": rag_scores[cid].rrf_score if cid in rag_scores else 0.0,
+                }
+            )
             for cid in cited_ids
             if cid in self._clauses_by_id
         ]
-        # Also include top TF-IDF scored clause if not already present for traceability
+        # Also include top hybrid RAG scored clause if not already present for traceability
         if not matched_clauses and self._clauses:
-            top_clause = max(self._clauses, key=lambda c: scores.get(c.clause_id, 0.0))
+            top_clause = max(
+                self._clauses,
+                key=lambda c: (
+                    rag_scores[c.clause_id].rrf_score if c.clause_id in rag_scores else 0.0
+                ),
+            )
+            top_score = rag_scores.get(top_clause.clause_id)
             matched_clauses.append(
                 top_clause.model_copy(
-                    update={"relevance_score": scores.get(top_clause.clause_id, 0.0)}
+                    update={
+                        "relevance_score": top_score.rrf_score if top_score else 0.0,
+                        "bm25_score": top_score.bm25_score if top_score else 0.0,
+                        "tfidf_score": top_score.tfidf_score if top_score else 0.0,
+                        "rrf_score": top_score.rrf_score if top_score else 0.0,
+                    }
                 )
             )
 

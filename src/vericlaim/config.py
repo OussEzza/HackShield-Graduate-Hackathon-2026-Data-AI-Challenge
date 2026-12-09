@@ -96,11 +96,26 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    llm_provider: Literal["local", "openai"] = "local"
+    llm_provider: Literal["local", "gemini", "openai", "groq", "ollama"] = "local"
     llm_api_key: str | None = Field(default=None, repr=False)
     llm_model: str | None = None
     llm_base_url: str | None = None
-    llm_timeout_seconds: float = 15.0
+    llm_timeout_seconds: float = 20.0
+
+    gemini_api_key: str | None = Field(default=None, repr=False)
+    gemini_model: str = "gemini-2.5-flash"
+
+    groq_api_key: str | None = Field(default=None, repr=False)
+    groq_model: str = "llama-3.3-70b-versatile"
+
+    ollama_base_url: str = "http://localhost:11434/v1"
+    ollama_model: str = "qwen2.5:7b"
+
+    yolo_model_path: Path = Field(
+        default_factory=lambda: find_repo_root() / "models" / "vehide_yolov8.onnx"
+    )
+    yolo_conf_threshold: float = 0.25
+    yolo_iou_threshold: float = 0.45
 
     max_upload_size_mb: int = 10
     log_level: str = "INFO"

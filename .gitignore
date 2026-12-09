@@ -16,6 +16,8 @@ node_modules/
 data/raw/
 data/vehide/*
 !data/vehide/README.md
+models/*.pt
+models/*.onnx
 *.pdf.tmp
 *.log
 participants-github.csv

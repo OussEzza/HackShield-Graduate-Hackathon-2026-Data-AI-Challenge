@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import tempfile
+from datetime import UTC, date, datetime
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 import streamlit as st
@@ -14,9 +16,17 @@ from vericlaim.ingestion import (
     list_available_case_ids,
     load_claim_by_id,
     load_expected_results,
+    load_policies_catalog,
 )
 from vericlaim.pipeline import VeriClaimOrchestrator
-from vericlaim.schemas import AttachmentSpec, ClaimInput, ClaimProcessingReport
+from vericlaim.providers import render_annotated_image
+from vericlaim.schemas import (
+    AttachmentSpec,
+    ClaimInput,
+    ClaimProcessingReport,
+    IncidentInput,
+    InlinePolicyInput,
+)
 
 st.set_page_config(
     page_title="VeriClaim — Arbitrage Sinistres Auto | ONEX",
@@ -88,6 +98,80 @@ _ENTERPRISE_CSS = """
 </style>
 """
 
+_PROVIDER_DEFAULT_MODELS: dict[str, str] = {
+    "local": "deterministic-cpu",
+    "gemini": "gemini-2.5-flash",
+    "groq": "llama-3.3-70b-versatile",
+    "ollama": "qwen2.5:7b",
+    "openai": "gpt-4o-mini",
+}
+
+
+def _configure_runtime_settings(base_settings: Settings) -> tuple[Settings, dict[str, Any]]:
+    """Render sidebar AI provider controls without persisting secrets to disk."""
+    with st.sidebar:
+        st.subheader("Moteurs IA & Vision")
+        providers = ["local", "gemini", "groq", "ollama", "openai"]
+        default_idx = (
+            providers.index(base_settings.llm_provider)
+            if base_settings.llm_provider in providers
+            else 0
+        )
+        selected_provider = st.selectbox(
+            "Fournisseur LLM / Multimodal",
+            providers,
+            index=default_idx,
+            help=(
+                "local = 100% CPU hors ligne ($0). gemini/groq/openai utilisent votre cle "
+                "locale (.env ou saisie ci-dessous, jamais enregistree sur disque)."
+            ),
+        )
+        default_model = _PROVIDER_DEFAULT_MODELS.get(selected_provider, "")
+        if selected_provider == "gemini" and base_settings.gemini_model:
+            default_model = base_settings.gemini_model
+        elif selected_provider == "groq" and base_settings.groq_model:
+            default_model = base_settings.groq_model
+        elif selected_provider == "ollama" and base_settings.ollama_model:
+            default_model = base_settings.ollama_model
+        elif base_settings.llm_model:
+            default_model = base_settings.llm_model
+
+        model_name = st.text_input("Modele actif", value=default_model)
+
+        env_key = ""
+        if selected_provider == "gemini":
+            env_key = base_settings.gemini_api_key or base_settings.llm_api_key or ""
+        elif selected_provider == "groq":
+            env_key = base_settings.groq_api_key or base_settings.llm_api_key or ""
+        elif selected_provider == "openai":
+            env_key = base_settings.llm_api_key or ""
+
+        api_key_input = ""
+        if selected_provider in {"gemini", "groq", "openai"}:
+            api_key_input = st.text_input(
+                f"Cle API ({selected_provider})",
+                value=env_key,
+                type="password",
+                placeholder="Collez votre cle API (session uniquement)",
+            )
+
+        updates: dict[str, Any] = {"llm_provider": selected_provider}
+        if selected_provider == "gemini":
+            updates["gemini_api_key"] = api_key_input or None
+            updates["gemini_model"] = model_name or "gemini-2.5-flash"
+        elif selected_provider == "groq":
+            updates["groq_api_key"] = api_key_input or None
+            updates["groq_model"] = model_name or "llama-3.3-70b-versatile"
+        elif selected_provider == "ollama":
+            updates["ollama_model"] = model_name or "qwen2.5:7b"
+        elif selected_provider == "openai":
+            updates["llm_api_key"] = api_key_input or None
+            updates["llm_model"] = model_name or "gpt-4o-mini"
+
+        runtime_settings = base_settings.model_copy(update=updates)
+
+    return runtime_settings, {"selected_provider": selected_provider}
+
 
 def _render_decision_banner(report: ClaimProcessingReport) -> None:
     dec = report.decision
@@ -115,6 +199,62 @@ def _render_decision_banner(report: ClaimProcessingReport) -> None:
         """,
         unsafe_allow_html=True,
     )
+
+
+def _render_human_review_workflow(report: ClaimProcessingReport) -> None:
+    """Provide an auditable human-in-the-loop adjuster action panel."""
+    dec = report.decision
+    if not dec.needs_human_review:
+        return
+
+    with st.container(border=True):
+        st.subheader("Action Gestionnaire — Workflow de Revue Humaine")
+        st.write(
+            "Ce dossier necessite une validation humaine avant cloture. "
+            "Enregistrez ci-dessous votre decision d'audit."
+        )
+        col_r1, col_r2 = st.columns([1, 2])
+        with col_r1:
+            action = st.selectbox(
+                "Decision gestionnaire",
+                [
+                    "Demander pieces complementaires",
+                    "Confirmer prise en charge apres verification",
+                    "Escalader vers enquete SIU (fraude)",
+                    "Confirmer refus de garantie",
+                ],
+                key=f"hr_action_{report.claim_id}",
+            )
+            reviewer_id = st.text_input(
+                "Identifiant gestionnaire",
+                value="GEST-ONEX-01",
+                key=f"hr_reviewer_{report.claim_id}",
+            )
+        with col_r2:
+            notes = st.text_area(
+                "Motif de verification & preuves controlees",
+                value=(
+                    "Verification effectuee sur les preuves citees : " + ", ".join(dec.citations)
+                ),
+                key=f"hr_notes_{report.claim_id}",
+            )
+
+        audit_record = {
+            "claim_id": report.claim_id,
+            "automated_route": dec.route,
+            "automated_fraud_score": dec.fraud_score,
+            "reviewer_id": reviewer_id,
+            "human_decision": action,
+            "reviewer_notes": notes,
+            "verified_citations": dec.citations,
+            "reviewed_at_utc": datetime.now(UTC).isoformat(),
+        }
+        st.download_button(
+            "Exporter le proces-verbal de revue humaine (JSON)",
+            data=json.dumps(audit_record, indent=2, ensure_ascii=False),
+            file_name=f"{report.claim_id}_human_review_audit.json",
+            mime="application/json",
+        )
 
 
 def _apply_perturbation(
@@ -182,8 +322,8 @@ def _apply_perturbation(
 def _render_report(
     report: ClaimProcessingReport,
     claim: ClaimInput,
-    base_dir: Path,
     expected_entry: dict[str, object] | None,
+    cached_images: dict[str, bytes] | None = None,
 ) -> None:
     _render_decision_banner(report)
     dec = report.decision
@@ -215,11 +355,13 @@ def _render_report(
             f"required_citations=`{expected_entry.get('required_citations')}`"
         )
 
+    _render_human_review_workflow(report)
+
     tabs = st.tabs(
         [
             "1. Synthese & Citations",
             "2. EvidenceStore & Pieces",
-            "3. Contrat & Clauses",
+            "3. Contrat & RAG Hybride",
             "4. Analyse Fraude & Coherence",
             "5. Lettre & Telemetrie",
         ]
@@ -255,25 +397,33 @@ def _render_report(
         att_rows = [att.model_dump() for att in report.validated_attachments]
         st.dataframe(pd.DataFrame(att_rows), use_container_width=True, hide_index=True)
 
-        with st.expander("Apercu des images du dossier et JSON contrat EvidenceStore"):
-            for att in report.validated_attachments:
-                if (
-                    att.is_valid
-                    and att.resolved_path
-                    and att.modality in {"image_svg", "image_raster"}
-                ):
-                    img_path = Path(att.resolved_path)
-                    if img_path.exists():
-                        if att.modality == "image_svg":
-                            st.caption(img_path.name)
-                            st.image(img_path.read_text(encoding="utf-8"), width=420)
-                        else:
-                            st.image(str(img_path), caption=img_path.name, width=420)
+        with st.expander("Apercu des images analysees & JSON contrat EvidenceStore"):
+            if cached_images:
+                for fname, img_bytes in cached_images.items():
+                    if fname.lower().endswith(".svg"):
+                        st.caption(fname)
+                        st.image(img_bytes.decode("utf-8"), width=420)
+                    else:
+                        st.image(img_bytes, caption=fname, width=420)
+            else:
+                for att in report.validated_attachments:
+                    if (
+                        att.is_valid
+                        and att.resolved_path
+                        and att.modality in {"image_svg", "image_raster"}
+                    ):
+                        img_path = Path(att.resolved_path)
+                        if img_path.exists():
+                            if att.modality == "image_svg":
+                                st.caption(img_path.name)
+                                st.image(img_path.read_text(encoding="utf-8"), width=420)
+                            else:
+                                st.image(str(img_path), caption=img_path.name, width=420)
             st.json(report.evidence_store.to_contract_dict())
 
     with tabs[2]:
         pa = report.policy_analysis
-        st.subheader("Analyse contractuelle")
+        st.subheader("Analyse contractuelle & RAG Hybride (BM25 + TF-IDF + RRF)")
         p1, p2, p3, p4 = st.columns(4)
         p1.metric("Police", pa.policy_id or "Introuvable")
         p2.metric(
@@ -296,7 +446,9 @@ def _render_report(
                 {
                     "clause_id": c.clause_id,
                     "titre": c.title,
-                    "score_tfidf": c.relevance_score,
+                    "bm25": c.bm25_score,
+                    "tfidf": c.tfidf_score,
+                    "rrf": c.rrf_score,
                     "texte": c.text,
                 }
                 for c in pa.matched_clauses
@@ -353,6 +505,149 @@ def _render_report(
         )
 
 
+def _render_interactive_claim_form(
+    orchestrator: VeriClaimOrchestrator,
+    settings: Settings,
+) -> None:
+    """Render the interactive claim submission form with photo & PDF uploads."""
+    policies = load_policies_catalog(settings.synthetic_dir / "policies.json")
+    policy_options = [*sorted(policies.keys()), "Police personnalisee"]
+
+    with st.form("vericlaim_submission_form"):
+        st.subheader("Declaration interactive de sinistre automobile")
+        c1, c2, c3 = st.columns(3)
+        with c1:
+            claim_id = st.text_input("Identifiant du dossier", value="CLM-WEB-001")
+            selected_policy = st.selectbox("Contrat / Police d'assurance", policy_options)
+        with c2:
+            incident_date = st.date_input("Date du sinistre", value=date(2026, 11, 17))
+            incident_type = st.selectbox(
+                "Nature du sinistre",
+                ["collision", "mechanical_failure", "theft", "glass"],
+            )
+        with c3:
+            estimated_amount = st.number_input(
+                "Montant estime declare (EUR)",
+                min_value=0.0,
+                max_value=200000.0,
+                value=1850.0,
+                step=50.0,
+            )
+            location = st.text_input("Lieu de l'incident", value="Casablanca - Parking centre")
+
+        description = st.text_area(
+            "Circonstances et dommages constates",
+            value="Choc lateral gauche sur la portiere avant gauche lors d'une manoeuvre.",
+            height=90,
+        )
+
+        custom_policy: InlinePolicyInput | None = None
+        if selected_policy == "Police personnalisee":
+            p1, p2, p3 = st.columns(3)
+            with p1:
+                c_pid = st.text_input("Code police", value="POL-CUSTOM-001")
+                c_ded = st.number_input("Franchise (EUR)", min_value=0.0, value=300.0, step=50.0)
+            with p2:
+                c_cov = st.multiselect(
+                    "Garanties actives",
+                    ["collision_damage", "theft", "glass", "third_party_liability"],
+                    default=["collision_damage"],
+                )
+            with p3:
+                c_from = st.date_input("Debut validite", value=date(2026, 1, 1))
+                c_to = st.date_input("Fin validite", value=date(2026, 12, 31))
+            custom_policy = InlinePolicyInput(
+                policy_id=c_pid,
+                coverage=",".join(c_cov) if c_cov else "third_party_liability",
+                deductible_eur=float(c_ded),
+                effective_from=c_from.isoformat(),
+                effective_to=c_to.isoformat(),
+            )
+        else:
+            rec = policies[selected_policy]
+            st.caption(
+                f"Police selectionnee : `{rec.product}` | Garanties : `{rec.coverage}` | "
+                f"Franchise : `{rec.deductible_eur:.0f} EUR` | "
+                f"Validite : `{rec.effective_from}` -> `{rec.effective_to}`"
+            )
+
+        up1, up2 = st.columns(2)
+        with up1:
+            uploaded_images = st.file_uploader(
+                "Photos des dommages (JPG, PNG, WEBP, SVG)",
+                type=["jpg", "jpeg", "png", "webp", "svg"],
+                accept_multiple_files=True,
+            )
+        with up2:
+            uploaded_docs = st.file_uploader(
+                "Devis de reparation / Documents (PDF, TXT)",
+                type=["pdf", "txt"],
+                accept_multiple_files=True,
+            )
+
+        submitted = st.form_submit_button("Soumettre et analyser le sinistre", type="primary")
+
+    if submitted:
+        attachments: list[AttachmentSpec] = []
+        cached_images: dict[str, bytes] = {}
+        with tempfile.TemporaryDirectory(prefix="vc_form_") as tmp_str:
+            tmp_dir = Path(tmp_str)
+            for img_up in uploaded_images or []:
+                safe_name = Path(img_up.name).name
+                raw = img_up.getvalue()
+                (tmp_dir / safe_name).write_bytes(raw)
+                attachments.append(AttachmentSpec(type="image", path=safe_name))
+                cached_images[safe_name] = raw
+
+            for doc_up in uploaded_docs or []:
+                safe_name = Path(doc_up.name).name
+                (tmp_dir / safe_name).write_bytes(doc_up.getvalue())
+                kind = "pdf" if safe_name.lower().endswith(".pdf") else "text"
+                attachments.append(AttachmentSpec(type=kind, path=safe_name))  # type: ignore[arg-type]
+
+            claim = ClaimInput(
+                claim_id=claim_id.strip() or "CLM-WEB-001",
+                policy_id=None if custom_policy else selected_policy,
+                policy=custom_policy,
+                incident=IncidentInput(
+                    date=incident_date.isoformat(),
+                    type=incident_type,
+                    location=location.strip() or None,
+                    description=description.strip() or "Declaration sans detail.",
+                ),
+                estimated_amount_eur=float(estimated_amount),
+                attachments=attachments,
+                reported_by="policyholder",
+            )
+            with st.spinner("Analyse multimodale, RAG contractuel et arbitrage en cours..."):
+                report = orchestrator.process_claim(
+                    claim,
+                    base_dir=tmp_dir,
+                    allowed_roots=(tmp_dir,),
+                )
+
+            # Annotate YOLOv8 bounding boxes if detections were produced
+            for ev in report.evidence_store.evidences:
+                if ev.source_type == "image" and ev.attributes.get("detections"):
+                    src_name = ev.source_ref.split("#", 1)[0]
+                    src_path = tmp_dir / src_name
+                    if src_path.exists():
+                        cached_images[f"{src_name} (detections YOLOv8)"] = render_annotated_image(
+                            src_path, ev.attributes["detections"]
+                        )
+
+        st.session_state["last_form_result"] = (report, claim, cached_images)
+
+    if "last_form_result" in st.session_state:
+        rep, clm, imgs = st.session_state["last_form_result"]
+        _render_report(rep, clm, None, cached_images=imgs)
+    else:
+        st.info(
+            "Remplissez le formulaire ci-dessus, joignez vos photos et devis PDF, "
+            "puis cliquez sur **Soumettre et analyser le sinistre**."
+        )
+
+
 def main() -> None:
     st.markdown(_ENTERPRISE_CSS, unsafe_allow_html=True)
     st.markdown(
@@ -365,28 +660,38 @@ def main() -> None:
         unsafe_allow_html=True,
     )
 
-    settings = Settings()
-    orchestrator = VeriClaimOrchestrator(settings)
-    expected_map = load_expected_results(settings.synthetic_dir / "expected-results.json")
+    base_settings = Settings()
+    runtime_settings, _ = _configure_runtime_settings(base_settings)
+    orchestrator = VeriClaimOrchestrator(runtime_settings)
+    expected_map = load_expected_results(runtime_settings.synthetic_dir / "expected-results.json")
 
     with st.sidebar:
-        st.header("Selection du dossier")
+        st.caption(
+            f"LLM : `{orchestrator.llm_provider.name}` | "
+            f"Vision : `{orchestrator.vision_provider.name}`"
+        )
+        st.divider()
+        st.header("Navigation")
         mode = st.radio(
-            "Source",
+            "Mode d'utilisation",
             [
+                "Nouveau sinistre (Formulaire)",
                 "Dossiers synthetiques officiels",
                 "Simulation de perturbation",
-                "Importer un dossier",
+                "Importer un dossier JSON",
             ],
         )
 
-    if mode == "Dossiers synthetiques officiels":
-        cases = list_available_case_ids(settings)
+    if mode == "Nouveau sinistre (Formulaire)":
+        _render_interactive_claim_form(orchestrator, runtime_settings)
+
+    elif mode == "Dossiers synthetiques officiels":
+        cases = list_available_case_ids(runtime_settings)
         default_idx = cases.index("CLM-SYN-001") if "CLM-SYN-001" in cases else 0
         selected_id = st.sidebar.selectbox("Identifiant du sinistre", cases, index=default_idx)
-        claim, base_dir = load_claim_by_id(selected_id, settings)
+        claim, base_dir = load_claim_by_id(selected_id, runtime_settings)
         report = orchestrator.process_claim(claim, base_dir=base_dir)
-        _render_report(report, claim, base_dir, expected_map.get(selected_id))
+        _render_report(report, claim, expected_map.get(selected_id))
 
     elif mode == "Simulation de perturbation":
         perturbation = st.sidebar.selectbox(
@@ -397,17 +702,17 @@ def main() -> None:
                 "Image corrompue (octets aleatoires .png)",
             ],
         )
-        base_claim, base_dir = load_claim_by_id("CLM-SYN-001", settings)
+        base_claim, base_dir = load_claim_by_id("CLM-SYN-001", runtime_settings)
         with tempfile.TemporaryDirectory(prefix="vc_perturb_") as tmp_str:
             tmp_dir = Path(tmp_str)
             p_claim, p_dir = _apply_perturbation(base_claim, base_dir, perturbation, tmp_dir)
             report = orchestrator.process_claim(
                 p_claim,
                 base_dir=p_dir,
-                allowed_roots=(p_dir, settings.data_dir),
+                allowed_roots=(p_dir, runtime_settings.data_dir),
             )
             st.info(f"Perturbation active : **{perturbation}**")
-            _render_report(report, p_claim, p_dir, None)
+            _render_report(report, p_claim, None)
 
     else:
         st.sidebar.caption("Deposez un formulaire claim.json et les pieces associees.")
@@ -430,15 +735,19 @@ def main() -> None:
 
             with tempfile.TemporaryDirectory(prefix="vc_upload_") as tmp_str:
                 tmp_dir = Path(tmp_str)
+                cached_imgs: dict[str, bytes] = {}
                 for up in attachments or []:
                     safe_name = Path(up.name).name
-                    (tmp_dir / safe_name).write_bytes(up.getvalue())
+                    raw = up.getvalue()
+                    (tmp_dir / safe_name).write_bytes(raw)
+                    if safe_name.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".svg")):
+                        cached_imgs[safe_name] = raw
                 report = orchestrator.process_claim(
                     claim,
                     base_dir=tmp_dir,
                     allowed_roots=(tmp_dir,),
                 )
-                _render_report(report, claim, tmp_dir, None)
+                _render_report(report, claim, None, cached_images=cached_imgs)
         else:
             st.info("Chargez un dossier dans le panneau de gauche puis cliquez sur Analyser.")
 

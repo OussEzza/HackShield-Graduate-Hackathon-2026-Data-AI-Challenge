@@ -162,6 +162,32 @@ class PolicyClause(BaseModel):
     title: str
     text: str
     relevance_score: float = 0.0
+    bm25_score: float = 0.0
+    tfidf_score: float = 0.0
+    rrf_score: float = 0.0
+
+
+class VisionDamageFinding(BaseModel):
+    """Strict Pydantic schema for multimodal Vision AI image analysis."""
+
+    zone: str = Field(min_length=1)
+    zone_code: Literal["front", "rear", "left_side", "unspecified"] = "unspecified"
+    damage_types: list[str] = Field(default_factory=list)
+    severity: Literal["none", "minor", "moderate", "major"] = "minor"
+    confidence: float = Field(ge=0.0, le=1.0)
+    description: str = Field(min_length=1)
+
+
+class DocumentEstimateFinding(BaseModel):
+    """Strict Pydantic schema for multimodal Document AI PDF/TXT extraction."""
+
+    reference: str | None = None
+    vehicle: str | None = None
+    zone_text: str | None = None
+    zone_code: Literal["front", "rear", "left_side", "unspecified"] = "unspecified"
+    amount_eur: float | None = Field(default=None, ge=0.0)
+    estimate_date: str | None = None
+    confidence: float = Field(default=0.85, ge=0.0, le=1.0)
 
 
 class PolicyRecord(BaseModel):
