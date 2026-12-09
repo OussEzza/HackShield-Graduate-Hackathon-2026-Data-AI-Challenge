@@ -60,18 +60,20 @@ FormExtractor           ImageExtractor              DocumentExtractor
 1. **Frontière `EvidenceStore` :** Toutes les preuves extraites sont normalisées selon [contracts/evidence-store.schema.json](contracts/evidence-store.schema.json) (`ev-[a-z0-9-]+`) et validées par `jsonschema` Draft 2020-12 avant arbitrage.
 2. **Arbitre aveugle (`BlindArbiter`) :** [src/vericlaim/decision/arbiter.py](src/vericlaim/decision/arbiter.py) n'importe aucune bibliothèque d'accès disque ou média (`os`, `pathlib`, `PIL`, `cv2`, `pdfplumber`) et ne reçoit que l'`EvidenceStore` et les résultats structurés d'analyse. Ce point est vérifié par test AST et par test d'exécution après suppression des pièces brutes.
 3. **Contrôle strict des citations :** [src/vericlaim/decision/citation_validator.py](src/vericlaim/decision/citation_validator.py) rejette toute décision citant un `evidence_id` ou une clause `C-*` inexistant(e) (`citation_invalid`) et bascule en mode sûr (`human_review`).
-4. **Repli local reproductible :** Le chemin par défaut (`LLM_PROVIDER=local`) fonctionne sans clé API ni GPU, à coût nul, avec des limites explicitement documentées. Un fournisseur OpenAI-compatible optionnel est pris en charge derrière une interface abstraite avec validation Pydantic stricte et repli en cas d'indisponibilité ou de JSON invalide.
+4. **IA Multimodale & repli local reproductible :** Le chemin par défaut (`LLM_PROVIDER=local`) fonctionne sans clé API ni GPU, à coût nul. Lorsque configuré via `.env` ou l'interface Streamlit, **Gemini Multimodal** (`gemini-2.5-flash`), **Groq**, **Ollama** ou **OpenAI** assurent l'analyse réelle de photos et de devis PDF scannés avec validation Pydantic stricte. En vision locale sur CPU, **`YOLOv8VehiDEVisionProvider`** (`onnxruntime`) charge des poids ONNX entraînés sur VehiDE (voir `notebooks/train_vehide_yolov8_colab.ipynb`) ou bascule sur OpenCV si le fichier `.onnx` n'est pas encore présent.
 
 ---
 
 ## Technologies utilisées
 
 - **Python 3.11+ (testé sur 3.13.5)**, **Pydantic v2**, **pydantic-settings**, **jsonschema**
-- **FastAPI** + **Uvicorn** (API REST de traitement et d'upload sécurisé)
-- **Streamlit** + **Pandas** (interface gestionnaire de démonstration)
+- **FastAPI** + **Uvicorn** (API REST de déclaration par formulaire, upload sécurisé et traitement)
+- **Streamlit** + **Pandas** (formulaire interactif de sinistre, revue humaine et tableau d'audit)
+- **Gemini Multimodal (`gemini-2.5-flash`) / Groq / Ollama / OpenAI-compatible** via `httpx` & `openai` (vision + PDF scannés + rédaction)
+- **ONNX Runtime (`onnxruntime`)** + **YOLOv8** (inférence locale CPU sur poids VehiDE exportés depuis Google Colab)
 - **pdfplumber** (extraction texte multi-pages de devis PDF) & **defusedxml** (analyse sécurisée SVG sans risque XXE)
-- **OpenCV (`opencv-python-headless`)** + **Pillow** + **NumPy** (contrôle qualité netteté/luminosité/résolution et détection heuristique locale de zones endommagées)
-- **scikit-learn (`TfidfVectorizer`)** (classement lexical des clauses sur le petit corpus contractuel, couplé à une vérification déterministe)
+- **OpenCV (`opencv-python-headless`)** + **Pillow** + **NumPy** (contrôle qualité netteté/luminosité/résolution et repli local)
+- **RAG Contractuel Hybride (`policy_rag.py`)** : Okapi **BM25** + **TF-IDF (`scikit-learn`)** + **Reciprocal Rank Fusion (RRF)** + règles déterministes
 - **pytest**, **Ruff**, **Bandit**, **pip-audit**, **Matplotlib**, **fpdf2**
 
 ---
@@ -85,6 +87,8 @@ FormExtractor           ImageExtractor              DocumentExtractor
 │   ├── sample-claim/                  # Dossier de demonstration CLM-DEMO-001
 │   ├── synthetic-dataset/             # 4 dossiers synthetiques, polices et contrat C-01..C-05
 │   └── vehide/README.md               # Instructions d'acquisition locale de VehiDE (Apache 2.0)
+├── notebooks/
+│   └── train_vehide_yolov8_colab.ipynb # Notebook Colab GPU pour entrainer YOLOv8 sur VehiDE
 ├── report/
 │   └── Rapport_VeriClaim_ONEX.pdf     # Rapport technique final
 ├── results/
@@ -94,21 +98,21 @@ FormExtractor           ImageExtractor              DocumentExtractor
 │   ├── evaluation-report.md           # Synthese lisible des evaluations
 │   └── figures/                       # Diagramme d'architecture et graphiques d'evaluation
 ├── src/vericlaim/
-│   ├── analysis/                      # policy_engine.py, consistency_auditor.py, fraud_engine.py
+│   ├── analysis/                      # policy_rag.py, policy_engine.py, consistency_auditor.py, fraud_engine.py
 │   ├── api/                           # app.py (FastAPI)
 │   ├── decision/                      # arbiter.py, citation_validator.py, letter_generator.py
 │   ├── evaluation/                    # benchmark_cases.py, runner.py
 │   ├── extractors/                    # form, document, image, vehide_adapter
 │   ├── ingestion/                     # loader, validator, classifier
 │   ├── pipeline/                      # orchestrator.py
-│   ├── providers/                     # base, local_provider, openai_provider
+│   ├── providers/                     # base, local, gemini, openai/groq/ollama, yolo_onnx
 │   ├── ui/                            # streamlit_app.py
 │   ├── config.py
 │   ├── evidence_store.py
 │   ├── logging_utils.py
 │   ├── schemas.py
 │   └── security.py
-├── tests/                             # 24 tests automatises (pytest)
+├── tests/                             # 28 tests automatises (pytest)
 ├── pyproject.toml
 ├── requirements.txt
 └── .env.example
@@ -146,9 +150,12 @@ Le fichier `.env` reste strictement local et figure dans `.gitignore`. Par défa
 ```
 
 L'interface permet :
+- de **déposer un nouveau sinistre via un formulaire interactif** (police, date, nature, montant, circonstances, photos JPG/PNG/WEBP/SVG et devis PDF/TXT) ;
+- d'activer en session un fournisseur IA réel (**Gemini**, **Groq**, **Ollama**, **OpenAI**) ou le mode **local** ;
+- d'exécuter le **workflow de revue humaine gestionnaire** avec export d'un procès-verbal JSON signé ;
 - d'exécuter les cas officiels (`CLM-DEMO-001`, `CLM-SYN-001` à `CLM-SYN-004`) ;
 - de déclencher des perturbations en direct (devis manquant, devis antidaté + montant gonflé, image PNG corrompue) ;
-- d'importer un dossier personnalisé (`claim.json` + images + devis PDF/TXT).
+- d'importer un dossier JSON personnalisé (`claim.json` + pièces jointes).
 
 ### Lancer l'API REST (FastAPI)
 
@@ -156,7 +163,7 @@ L'interface permet :
 .\.venv\Scripts\python.exe -m uvicorn vericlaim.api.app:app --host 127.0.0.1 --port 8000
 ```
 
-Endpoints : `GET /health`, `GET /cases`, `POST /claims/process`, `POST /claims/upload`.
+Endpoints : `GET /health`, `GET /cases`, `POST /claims/process`, `POST /claims/submit-form`, `POST /claims/upload`.
 
 ### Lancer la suite de tests automatisés et la qualité logicielle
 
@@ -181,9 +188,9 @@ Les mesures complètes sont enregistrées dans [results/evaluation-summary.json]
 
 | Jeu de test | Cas | Exactitude décision | Exactitude routage | Taux revue humaine | Citations valides | Fraude F1 | Latence moy. / p95 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Jeu synthétique officiel (`CLM-SYN-001..004`) | 4 | 100.0% | 100.0% | 50.0% | 100.0% | 1.00 | 9.77 ms / 21.55 ms |
-| Jeu holdout synthétique (PDF + PNG générés) | 13 | 92.3% | 92.3% | 46.2% | 100.0% | 1.00 | 37.72 ms / 80.88 ms |
-| Suite de perturbations & sécurité | 10 | 100.0% | 100.0% | 100.0% | 100.0% | 1.00 | 41.24 ms / 79.25 ms |
+| Jeu synthétique officiel (`CLM-SYN-001..004`) | 4 | 100.0% | 100.0% | 50.0% | 100.0% | 1.00 | 14.53 ms / 30.76 ms |
+| Jeu holdout synthétique (PDF + PNG générés) | 13 | 92.3% | 92.3% | 46.2% | 100.0% | 1.00 | 26.86 ms / 55.38 ms |
+| Suite de perturbations & sécurité | 10 | 100.0% | 100.0% | 100.0% | 100.0% | 1.00 | 21.81 ms / 37.66 ms |
 
 *Note méthodologique : ces jeux comportent un nombre limité de cas synthétiques (4 cas de référence, 13 cas holdout, 10 perturbations) et valident la cohérence logicielle et contractuelle du prototype plutôt qu'une généralisation statistique en production.*
 

@@ -24,7 +24,7 @@
 ## Questions de soutenance
 
 - **Quelle partie est deterministe et quelle partie est probabiliste ?**
-  L'orchestration, la validation securite, le schema `EvidenceStore`, la verification des clauses et des citations, l'arbitre aveugle (`BlindArbiter`) et le calcul de score pondere sont deterministes. Le classement TF-IDF des clauses, les heuristiques visuelles OpenCV et l'eventuel fournisseur LLM/VLM optionnel sont les briques approximatives/probabilistes.
+  L'orchestration, la validation securite, le schema `EvidenceStore`, la verification des clauses et des citations, l'arbitre aveugle (`BlindArbiter`) et le calcul de score pondere sont deterministes. Le RAG hybride (BM25 + TF-IDF + RRF), les modeles multimodaux optionnels (`Gemini`, `Groq`, `Ollama`, `OpenAI`), le detecteur `YOLOv8 ONNX` (et son repli OpenCV) sont les briques probabilistes/approximatives.
 - **Comment empechez-vous l'arbitre d'utiliser une piece brute ?**
   `BlindArbiter` (`src/vericlaim/decision/arbiter.py`) n'accepte en entree que l'`EvidenceStore` valide et les sorties structurees d'analyse ; un test AST (`tests/test_blind_arbiter.py`) garantit l'absence d'imports `os`, `pathlib`, `PIL`, `cv2`, `pdfplumber`, et un test d'execution supprime physiquement le repertoire des pieces brutes avant d'appeler l'arbitre.
 - **Comment detectez-vous une citation inventee ?**
