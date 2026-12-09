@@ -1,0 +1,166 @@
+[
+  {
+    "claim_id": "CLM-SYN-001",
+    "decision": "covered",
+    "coverage_decision": "covered",
+    "route": "automatic",
+    "fraud_score": 0.05,
+    "fraud_risk": "low",
+    "fraud_signals": [
+      "Aucune incoherence temporelle, financiere ou visuelle detectee."
+    ],
+    "eligible_amount_eur": 1550.0,
+    "citations": [
+      "ev-form-incident-date",
+      "ev-form-incident-type",
+      "ev-form-declared-amount",
+      "ev-pdf-estimate-amount",
+      "ev-pdf-estimate-date",
+      "ev-image-left-side-damage",
+      "ev-policy-pol-syn-auto-001",
+      "C-01",
+      "C-05"
+    ],
+    "evidence_citations": [
+      "ev-form-incident-date",
+      "ev-form-incident-type",
+      "ev-form-declared-amount",
+      "ev-pdf-estimate-amount",
+      "ev-pdf-estimate-date",
+      "ev-image-left-side-damage",
+      "ev-policy-pol-syn-auto-001"
+    ],
+    "policy_citations": [
+      "C-01",
+      "C-05"
+    ],
+    "confidence": 0.95,
+    "needs_human_review": false,
+    "error_states": [],
+    "explanation": "Collision couverte (C-01). Montant eligible = 1850 EUR - franchise 300 EUR = 1550 EUR (C-05)."
+  },
+  {
+    "claim_id": "CLM-SYN-002",
+    "decision": "human_review",
+    "coverage_decision": "undetermined",
+    "route": "human_review",
+    "fraud_score": 0.2,
+    "fraud_risk": "unknown",
+    "fraud_signals": [
+      "Donnees insuffisantes pour evaluer completement le risque de fraude (piece justificative manquante, clause C-03). L'absence de piece ne prouve pas une fraude."
+    ],
+    "eligible_amount_eur": null,
+    "citations": [
+      "ev-form-incident-date",
+      "ev-form-incident-type",
+      "ev-form-declared-amount",
+      "ev-image-front-bumper-clear",
+      "ev-policy-pol-syn-auto-002",
+      "C-01",
+      "C-03"
+    ],
+    "evidence_citations": [
+      "ev-form-incident-date",
+      "ev-form-incident-type",
+      "ev-form-declared-amount",
+      "ev-image-front-bumper-clear",
+      "ev-policy-pol-syn-auto-002"
+    ],
+    "policy_citations": [
+      "C-01",
+      "C-03"
+    ],
+    "confidence": 0.72,
+    "needs_human_review": true,
+    "error_states": [
+      "needs_human_review"
+    ],
+    "explanation": "Revue humaine requise (C-03) : Devis de reparation PDF/texte manquant."
+  },
+  {
+    "claim_id": "CLM-SYN-003",
+    "decision": "human_review",
+    "coverage_decision": "undetermined",
+    "route": "fraud_review",
+    "fraud_score": 1.0,
+    "fraud_risk": "high",
+    "fraud_signals": [
+      "SIG_BACKDATED_ESTIMATE: Devis date du 2026-11-18 soit 7 jour(s) avant le sinistre declare (2026-11-25).",
+      "SIG_SEVERE_AMOUNT_INFLATION: Ecart financier majeur : montant declare (9800 EUR) = 5.30x le devis (1850 EUR).",
+      "SIG_DAMAGE_IMAGE_CONTRADICTION: Gravite declaree 'major' non corroboree par les images (severite observee: ['moderate']).",
+      "SIG_UNVERIFIED_OVERNIGHT_HIGH_CLAIM: Sinistre nocturne declare sans tiers identifie avec montant eleve (9800 EUR).",
+      "SIG_RECENT_POLICY_HIGH_CLAIM: Sinistre de montant eleve (9800 EUR) survenu 177 jours apres le debut de la police."
+    ],
+    "eligible_amount_eur": null,
+    "citations": [
+      "ev-pdf-estimate-date",
+      "ev-form-incident-date",
+      "ev-form-declared-amount",
+      "ev-pdf-estimate-amount",
+      "ev-form-incident-type",
+      "ev-image-left-side-damage",
+      "ev-policy-pol-syn-auto-003",
+      "C-01",
+      "C-05",
+      "C-04"
+    ],
+    "evidence_citations": [
+      "ev-pdf-estimate-date",
+      "ev-form-incident-date",
+      "ev-form-declared-amount",
+      "ev-pdf-estimate-amount",
+      "ev-form-incident-type",
+      "ev-image-left-side-damage",
+      "ev-policy-pol-syn-auto-003"
+    ],
+    "policy_citations": [
+      "C-01",
+      "C-05",
+      "C-04"
+    ],
+    "confidence": 0.85,
+    "needs_human_review": true,
+    "error_states": [
+      "needs_human_review"
+    ],
+    "explanation": "Orientation vers une revue fraude (C-04) en raison de contradictions materielles entre pieces. Les signaux releves ne constituent pas une preuve de fraude sans verification humaine."
+  },
+  {
+    "claim_id": "CLM-SYN-004",
+    "decision": "not_covered",
+    "coverage_decision": "not_covered",
+    "route": "automatic",
+    "fraud_score": 0.16,
+    "fraud_risk": "low",
+    "fraud_signals": [
+      "SIG_BACKDATED_ESTIMATE: Devis date du 2026-11-18 soit 10 jour(s) avant le sinistre declare (2026-11-28).",
+      "SIG_MODERATE_AMOUNT_MISMATCH: Ecart de montant entre declaration (3100 EUR) et devis (1850 EUR).",
+      "Note : sinistre exclu (C-02, exposition 0 EUR) — ponderation reduite appliquee."
+    ],
+    "eligible_amount_eur": 0.0,
+    "citations": [
+      "ev-form-incident-date",
+      "ev-form-incident-type",
+      "ev-form-declared-amount",
+      "ev-pdf-estimate-amount",
+      "ev-pdf-estimate-date",
+      "ev-policy-pol-syn-auto-004",
+      "C-02"
+    ],
+    "evidence_citations": [
+      "ev-form-incident-date",
+      "ev-form-incident-type",
+      "ev-form-declared-amount",
+      "ev-pdf-estimate-amount",
+      "ev-pdf-estimate-date",
+      "ev-policy-pol-syn-auto-004"
+    ],
+    "policy_citations": [
+      "C-02"
+    ],
+    "confidence": 0.95,
+    "needs_human_review": false,
+    "error_states": [],
+    "explanation": "Sinistre 'mechanical_failure' exclu de la garantie collision (clause C-02)."
+  }
+]

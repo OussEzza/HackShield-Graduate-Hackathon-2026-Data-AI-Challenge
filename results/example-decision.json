@@ -1,0 +1,40 @@
+{
+  "claim_id": "CLM-SYN-001",
+  "decision": "covered",
+  "coverage_decision": "covered",
+  "route": "automatic",
+  "fraud_score": 0.05,
+  "fraud_risk": "low",
+  "fraud_signals": [
+    "Aucune incoherence temporelle, financiere ou visuelle detectee."
+  ],
+  "eligible_amount_eur": 1550.0,
+  "citations": [
+    "ev-form-incident-date",
+    "ev-form-incident-type",
+    "ev-form-declared-amount",
+    "ev-pdf-estimate-amount",
+    "ev-pdf-estimate-date",
+    "ev-image-left-side-damage",
+    "ev-policy-pol-syn-auto-001",
+    "C-01",
+    "C-05"
+  ],
+  "evidence_citations": [
+    "ev-form-incident-date",
+    "ev-form-incident-type",
+    "ev-form-declared-amount",
+    "ev-pdf-estimate-amount",
+    "ev-pdf-estimate-date",
+    "ev-image-left-side-damage",
+    "ev-policy-pol-syn-auto-001"
+  ],
+  "policy_citations": [
+    "C-01",
+    "C-05"
+  ],
+  "confidence": 0.95,
+  "needs_human_review": false,
+  "error_states": [],
+  "explanation": "Collision couverte (C-01). Montant eligible = 1850 EUR - franchise 300 EUR = 1550 EUR (C-05)."
+}
