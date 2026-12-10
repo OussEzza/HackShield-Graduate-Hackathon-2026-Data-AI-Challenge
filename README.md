@@ -52,7 +52,7 @@ FormExtractor           ImageExtractor              DocumentExtractor
          covered          not_covered        human_review / fraud_review
                                |
                                v
-             Courrier assure + Telemetrie + Interface Streamlit / API FastAPI
+             Courrier assure + Telemetrie + Portail Web AXA (FastAPI) / Streamlit
 ```
 
 ### Garanties architecturales non négociables
@@ -60,16 +60,16 @@ FormExtractor           ImageExtractor              DocumentExtractor
 1. **Frontière `EvidenceStore` :** Toutes les preuves extraites sont normalisées selon [contracts/evidence-store.schema.json](contracts/evidence-store.schema.json) (`ev-[a-z0-9-]+`) et validées par `jsonschema` Draft 2020-12 avant arbitrage.
 2. **Arbitre aveugle (`BlindArbiter`) :** [src/vericlaim/decision/arbiter.py](src/vericlaim/decision/arbiter.py) n'importe aucune bibliothèque d'accès disque ou média (`os`, `pathlib`, `PIL`, `cv2`, `pdfplumber`) et ne reçoit que l'`EvidenceStore` et les résultats structurés d'analyse. Ce point est vérifié par test AST et par test d'exécution après suppression des pièces brutes.
 3. **Contrôle strict des citations :** [src/vericlaim/decision/citation_validator.py](src/vericlaim/decision/citation_validator.py) rejette toute décision citant un `evidence_id` ou une clause `C-*` inexistant(e) (`citation_invalid`) et bascule en mode sûr (`human_review`).
-4. **IA Multimodale & repli local reproductible :** Le chemin par défaut (`LLM_PROVIDER=local`) fonctionne sans clé API ni GPU, à coût nul. Lorsque configuré via `.env` ou l'interface Streamlit, **Gemini Multimodal** (`gemini-2.5-flash`), **Groq**, **Ollama** ou **OpenAI** assurent l'analyse réelle de photos et de devis PDF scannés avec validation Pydantic stricte. En vision locale sur CPU, **`YOLOv8VehiDEVisionProvider`** (`onnxruntime`) charge des poids ONNX entraînés sur VehiDE (voir `notebooks/train_vehide_yolov8_colab.ipynb`) ou bascule sur OpenCV si le fichier `.onnx` n'est pas encore présent.
+4. **IA Multimodale & repli local reproductible :** Le chemin par défaut (`LLM_PROVIDER=local`) fonctionne sans clé API ni GPU, à coût nul. Lorsque configuré via `.env` ou depuis le portail web, **Gemini Multimodal** (`gemini-3.5-flash-lite`), **Groq**, **Ollama** ou **OpenAI** assurent l'analyse réelle de photos, de devis PDF scannés et la rédaction de courriers avec validation Pydantic stricte. En vision locale sur CPU, **`YOLOv8VehiDEVisionProvider`** (`onnxruntime`) charge directement les poids `models/vehide_yolov8.onnx` entraînés sur VehiDE (voir `notebooks/train_vehide_yolov8_colab.ipynb`).
 
 ---
 
 ## Technologies utilisées
 
-- **Python 3.11+ (testé sur 3.13.5)**, **Pydantic v2**, **pydantic-settings**, **jsonschema**
-- **FastAPI** + **Uvicorn** (API REST de déclaration par formulaire, upload sécurisé et traitement)
-- **Streamlit** + **Pandas** (formulaire interactif de sinistre, revue humaine et tableau d'audit)
-- **Gemini Multimodal (`gemini-2.5-flash`) / Groq / Ollama / OpenAI-compatible** via `httpx` & `openai` (vision + PDF scannés + rédaction)
+- **Python 3.11–3.14 (testé sur 3.13 Windows & Linux)**, **Pydantic v2**, **pydantic-settings**, **jsonschema**
+- **Portail Web AXA VeriClaim** (`src/vericlaim/web/` : HTML5 sémantique, CSS Design System AXA `#00008F` / `#FF1721`, ES6 Vanilla sans Node.js) servi directement par **FastAPI** + **Uvicorn**
+- **API REST FastAPI** (`/docs`, déclaration par formulaire, upload sécurisé, simulations de résilience et métriques) + **Interface secondaire Streamlit** (`src/vericlaim/ui/streamlit_app.py`)
+- **Gemini Multimodal (`gemini-3.5-flash-lite`) / Groq / Ollama / OpenAI-compatible** via `httpx` & `openai` (vision + PDF scannés + rédaction)
 - **ONNX Runtime (`onnxruntime`)** + **YOLOv8** (inférence locale CPU sur poids VehiDE exportés depuis Google Colab)
 - **pdfplumber** (extraction texte multi-pages de devis PDF) & **defusedxml** (analyse sécurisée SVG sans risque XXE)
 - **OpenCV (`opencv-python-headless`)** + **Pillow** + **NumPy** (contrôle qualité netteté/luminosité/résolution et repli local)
@@ -103,20 +103,21 @@ FormExtractor           ImageExtractor              DocumentExtractor
 │   └── figures/                       # Diagramme d'architecture et graphiques d'evaluation
 ├── src/vericlaim/
 │   ├── analysis/                      # policy_rag.py, policy_engine.py, consistency_auditor.py, fraud_engine.py
-│   ├── api/                           # app.py (FastAPI)
+│   ├── api/                           # app.py (FastAPI + serveur Portail Web AXA)
 │   ├── decision/                      # arbiter.py, citation_validator.py, letter_generator.py
 │   ├── evaluation/                    # benchmark_cases.py, runner.py
 │   ├── extractors/                    # form, document, image, vehide_adapter
 │   ├── ingestion/                     # loader, validator, classifier
 │   ├── pipeline/                      # orchestrator.py
 │   ├── providers/                     # base, local, gemini, openai/groq/ollama, yolo_onnx
-│   ├── ui/                            # streamlit_app.py
+│   ├── ui/                            # streamlit_app.py (interface secondaire)
+│   ├── web/                           # Portail Web AXA VeriClaim (index.html, styles.css, app.js, assets/axa-logo.svg)
 │   ├── config.py
 │   ├── evidence_store.py
 │   ├── logging_utils.py
 │   ├── schemas.py
 │   └── security.py
-├── tests/                             # 29 tests automatises (pytest)
+├── tests/                             # 30 tests automatises (pytest)
 ├── pyproject.toml
 ├── requirements.txt
 └── .env.example
@@ -124,63 +125,100 @@ FormExtractor           ImageExtractor              DocumentExtractor
 
 ---
 
-## Installation et configuration
+## Installation et configuration (Linux / macOS & Windows)
 
-```powershell
-# 1. Cloner le fork sur la branche d'equipe
+> **Prérequis :** Python **3.11 à 3.14** (recommandé : **3.13**, car `onnxruntime` ne publie pas encore de wheels pour Python 3.15). Aucun Node.js ni GPU requis.
+
+### Linux / macOS (bash / zsh)
+
+```bash
+# 1. Cloner le fork sur la branche d'équipe
 git clone -b BRANCH_ONEX https://github.com/OussEzza/HackShield-Graduate-Hackathon-2026-Data-AI-Challenge.git
 cd HackShield-Graduate-Hackathon-2026-Data-AI-Challenge
 
-# 2. Creer un environnement virtuel et installer les dependances
-uv venv .venv --system-site-packages
+# 2. Créer l'environnement virtuel et installer les dépendances
+uv venv --python 3.13 .venv
+uv pip install --python .venv/bin/python -e ".[dev]"
+# Alternative sans uv :
+# python3.13 -m venv .venv && source .venv/bin/activate && pip install -e ".[dev]"
+
+# 3. Configurer les variables locales (aucune clé requise en mode local)
+cp .env.example .env
+```
+
+### Windows (PowerShell)
+
+```powershell
+# 1. Cloner le fork sur la branche d'équipe
+git clone -b BRANCH_ONEX https://github.com/OussEzza/HackShield-Graduate-Hackathon-2026-Data-AI-Challenge.git
+cd HackShield-Graduate-Hackathon-2026-Data-AI-Challenge
+
+# 2. Créer l'environnement virtuel et installer les dépendances
+uv venv --python 3.13 .venv
 uv pip install --python .\.venv\Scripts\python.exe -e ".[dev]"
 # Alternative sans uv :
 # python -m venv .venv ; .\.venv\Scripts\Activate.ps1 ; pip install -e ".[dev]"
 
-# 3. Configurer les variables locales (aucune cle requise en mode local)
+# 3. Configurer les variables locales (aucune clé requise en mode local)
 Copy-Item .env.example .env
 ```
 
-Le fichier `.env` reste strictement local et figure dans `.gitignore`. Par défaut, `LLM_PROVIDER=local` exécute toute la chaîne localement sur CPU sans appel réseau.
+Le fichier `.env` reste strictement local et figure dans `.gitignore`. Par défaut, `LLM_PROVIDER=local` exécute toute la chaîne localement sur CPU sans appel réseau (avec `models/vehide_yolov8.onnx` inclus dans le dépôt). Pour activer Gemini Multimodal, renseignez `LLM_PROVIDER=gemini`, `GEMINI_MODEL=gemini-3.5-flash-lite` et `GEMINI_API_KEY` dans `.env` (ou directement en session via le bouton **Moteur IA** du portail web).
 
 ---
 
 ## Exécution de l'application, des tests et des évaluations
 
-### Lancer l'interface de démonstration (Streamlit)
+### 1. Lancer le Portail Web AXA VeriClaim + API REST (Recommandé — une seule commande)
 
-```powershell
-.\.venv\Scripts\python.exe -m streamlit run src/vericlaim/ui/streamlit_app.py
+**Linux / macOS :**
+```bash
+.venv/bin/python -m uvicorn vericlaim.api.app:app --host 127.0.0.1 --port 8000
 ```
 
-L'interface permet :
-- de **déposer un nouveau sinistre via un formulaire interactif** (police, date, nature, montant, circonstances, photos JPG/PNG/WEBP/SVG et devis PDF/TXT) ;
-- d'activer en session un fournisseur IA réel (**Gemini**, **Groq**, **Ollama**, **OpenAI**) ou le mode **local** ;
-- d'exécuter le **workflow de revue humaine gestionnaire** avec export d'un procès-verbal JSON signé ;
-- d'exécuter les cas officiels (`CLM-DEMO-001`, `CLM-SYN-001` à `CLM-SYN-004`) ;
-- de déclencher des perturbations en direct (devis manquant, devis antidaté + montant gonflé, image PNG corrompue) ;
-- d'importer un dossier JSON personnalisé (`claim.json` + pièces jointes).
-
-### Lancer l'API REST (FastAPI)
-
+**Windows (PowerShell) :**
 ```powershell
 .\.venv\Scripts\python.exe -m uvicorn vericlaim.api.app:app --host 127.0.0.1 --port 8000
 ```
 
-Endpoints : `GET /health`, `GET /cases`, `POST /claims/process`, `POST /claims/submit-form`, `POST /claims/upload`.
+Puis ouvrez :
+- **Portail Web AXA VeriClaim :** `http://127.0.0.1:8000`
+- **Documentation OpenAPI / Swagger :** `http://127.0.0.1:8000/docs`
 
-### Lancer la suite de tests automatisés et la qualité logicielle
+Le portail web comprend :
+- **Poste Gestionnaire (Master → Detail) :** file des dossiers avec filtres, fiche dédiée plein écran sans défilement superflu, galerie visuelle avec boîtes **YOLOv8n**, jauge de vigilance fraude, courrier assuré à en-tête AXA, tiroir latéral de **revue humaine** (export PV JSON) et onglet **Audit Technique (`EvidenceStore`)** ;
+- **Laboratoire de résilience (1 clic) :** simulation en direct de pièce manquante (`C-03`), devis antidaté + montant gonflé (`C-04`) et photo PNG corrompue (`invalid_input`) ;
+- **Déclarer un sinistre (assistant 3 étapes) :** sélection de police (catalogue ou police personnalisée), circonstances, glisser-déposer de photos et devis PDF/TXT ;
+- **Performance & IA :** tableau de bord des métriques d'évaluation, mAP@0.5 par classe VehiDE et graphiques zoomables ;
+- **Modales dédiées :** configuration en session des moteurs IA (**Local CPU**, **Gemini**, **Groq**, **Ollama**, **OpenAI**) et import de dossier `claim.json`.
 
-```powershell
+Endpoints REST principaux : `GET /health`, `GET /cases`, `POST /claims/process`, `POST /claims/submit-form`, `POST /claims/upload`, plus les routes portail `/api/policies`, `/api/cases-catalog`, `/api/claims/process-case`, `/api/claims/perturb`, `/api/claims/submit-web`, `/api/evaluation`.
+
+### 2. Lancer l'interface secondaire (Streamlit)
+
+```bash
+# Linux / macOS
+.venv/bin/python -m streamlit run src/vericlaim/ui/streamlit_app.py
+
+# Windows (PowerShell)
+.\.venv\Scripts\python.exe -m streamlit run src/vericlaim/ui/streamlit_app.py
+```
+
+### 3. Lancer la suite de tests automatisés, la qualité et les métriques
+
+```bash
+# Linux / macOS
+.venv/bin/pytest -v
+.venv/bin/ruff check src tests
+.venv/bin/ruff format --check src tests
+.venv/bin/bandit -r src -ll
+.venv/bin/python -m vericlaim.evaluation
+
+# Windows (PowerShell)
 .\.venv\Scripts\pytest.exe -v
 .\.venv\Scripts\ruff.exe check src tests
 .\.venv\Scripts\ruff.exe format --check src tests
 .\.venv\Scripts\bandit.exe -r src -ll
-```
-
-### Reproduire les métriques d'évaluation
-
-```powershell
 .\.venv\Scripts\python.exe -m vericlaim.evaluation
 ```
 

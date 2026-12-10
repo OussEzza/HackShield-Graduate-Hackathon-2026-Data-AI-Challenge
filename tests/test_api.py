@@ -107,3 +107,88 @@ def test_api_submit_form_without_raw_json(tmp_path: Path) -> None:
     body = res.json()
     assert body["decision"]["decision"] == "covered"
     assert body["decision"]["eligible_amount_eur"] == 1700.0
+
+
+def test_axa_web_portal_and_rich_api_endpoints(tmp_path: Path) -> None:
+    client = TestClient(create_app(_api_settings(tmp_path)))
+
+    res_root = client.get("/")
+    assert res_root.status_code == 200
+    assert "AXA VeriClaim" in res_root.text
+
+    res_logo = client.get("/static/assets/axa-logo.svg")
+    assert res_logo.status_code == 200
+    assert "#00008F" in res_logo.text
+
+    res_cfg = client.get("/api/runtime-config")
+    assert res_cfg.status_code == 200
+    cfg_data = res_cfg.json()
+    assert "default_provider" in cfg_data
+    assert "configured_keys" in cfg_data
+
+    res_pol = client.get("/api/policies")
+    assert res_pol.status_code == 200
+    assert len(res_pol.json()["policies"]) >= 1
+
+    res_cat = client.get("/api/cases-catalog")
+    assert res_cat.status_code == 200
+    assert any(c["claim_id"] == "CLM-SYN-001" for c in res_cat.json()["cases"])
+
+    res_proc = client.post(
+        "/api/claims/process-case",
+        json={"claim_id": "CLM-SYN-001", "provider": "local"},
+    )
+    assert res_proc.status_code == 200
+    proc_body = res_proc.json()
+    assert proc_body["report"]["decision"]["decision"] == "covered"
+    assert len(proc_body["media"]) >= 1
+
+    res_pert = client.post(
+        "/api/claims/perturb",
+        json={"scenario": "backdated_inflated", "provider": "local"},
+    )
+    assert res_pert.status_code == 200
+    assert res_pert.json()["report"]["decision"]["route"] == "fraud_review"
+
+    res_eval = client.get("/api/evaluation")
+    assert res_eval.status_code == 200
+    assert "starter_synthetic" in res_eval.json()["summary"]
+
+    res_bad_fig = client.get("/api/figures/../../etc/passwd")
+    assert res_bad_fig.status_code in {400, 404}
+
+    # Test custom inline policy submission via /api/claims/submit-web
+    img_path = tmp_path / "left-side.png"
+    pdf_path = tmp_path / "estimate.pdf"
+    create_raster_vehicle_photo(img_path, damaged=True)
+    create_pdf_estimate(
+        pdf_path, "DEV-WEB-1", "VC-01", "portiere avant gauche", 2100.0, "2026-10-02"
+    )
+    custom_policy = {
+        "policy_id": "POL-AXA-CUSTOM-99",
+        "coverage": "collision_damage,third_party_liability",
+        "deductible_eur": 250.0,
+        "effective_from": "2026-01-01",
+        "effective_to": "2026-12-31",
+    }
+    res_web = client.post(
+        "/api/claims/submit-web",
+        data={
+            "claim_id": "CLM-WEB-CUSTOM-1",
+            "incident_date": "2026-10-01",
+            "incident_type": "collision",
+            "description": "Choc lateral gauche sur la portiere avant gauche.",
+            "estimated_amount_eur": "2100",
+            "custom_policy_json": json.dumps(custom_policy),
+            "provider": "local",
+        },
+        files=[
+            ("files", ("left-side.png", img_path.read_bytes(), "image/png")),
+            ("files", ("estimate.pdf", pdf_path.read_bytes(), "application/pdf")),
+        ],
+    )
+    assert res_web.status_code == 200
+    web_body = res_web.json()
+    assert web_body["report"]["decision"]["decision"] == "covered"
+    assert web_body["report"]["decision"]["eligible_amount_eur"] == 1850.0
+    assert len(web_body["media"]) == 1

@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AXA VeriClaim — Arbitrage Sinistres Automobile | Squad ONEX</title>
+  <link rel="icon" type="image/svg+xml" href="/static/assets/axa-logo.svg">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="axa-brand-bar" aria-hidden="true"></div>
+
+  <header class="axa-header">
+    <div class="axa-header-inner">
+      <a class="axa-brand" href="#queue" id="brand-home-link">
+        <img src="/static/assets/axa-logo.svg" alt="Logo AXA" class="axa-logo" width="36" height="36">
+        <div class="axa-brand-copy">
+          <span class="axa-brand-title">VeriClaim</span>
+          <span class="axa-brand-sub">AXA Assurance Auto · Squad ONEX</span>
+        </div>
+      </a>
+
+      <nav class="axa-nav" aria-label="Navigation principale">
+        <button type="button" class="axa-nav-btn" data-view="queue" aria-current="page">
+          Poste Gestionnaire
+        </button>
+        <button type="button" class="axa-nav-btn" data-view="declare">
+          Déclarer un sinistre
+        </button>
+        <button type="button" class="axa-nav-btn" data-view="benchmark">
+          Performance &amp; IA
+        </button>
+      </nav>
+
+      <div class="axa-header-actions">
+        <button type="button" class="engine-chip" id="btn-open-settings" title="Configurer les moteurs IA">
+          <span class="engine-dot" aria-hidden="true"></span>
+          <span id="header-engine-label">Moteur IA : chargement...</span>
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-open-import">
+          Importer JSON
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="axa-main">
+    <!-- ========================================================= -->
+    <!-- VUE 1A : FILE DES DOSSIERS (MASTER QUEUE — ZERO SCROLL)   -->
+    <!-- ========================================================= -->
+    <section id="view-queue" class="workspace-view" aria-labelledby="queue-heading">
+      <div class="view-intro">
+        <div>
+          <h1 id="queue-heading" class="view-title" tabindex="-1">Poste Gestionnaire — File des sinistres</h1>
+          <p class="view-subtitle">
+            Sélectionnez un dossier pour ouvrir sa fiche d'instruction complète, ses pièces visuelles et son arbitrage certifié.
+          </p>
+        </div>
+        <button type="button" class="btn btn-primary" id="btn-goto-declare">
+          + Nouvelle déclaration
+        </button>
+      </div>
+
+      <div class="filter-bar">
+        <div class="filter-pills" role="group" aria-label="Filtrer les dossiers">
+          <button type="button" class="filter-pill" data-filter="all" aria-pressed="true">Tous (<span id="cnt-all">0</span>)</button>
+          <button type="button" class="filter-pill" data-filter="review" aria-pressed="false">À vérifier / Fraude (<span id="cnt-review">0</span>)</button>
+          <button type="button" class="filter-pill" data-filter="covered" aria-pressed="false">Couverts (<span id="cnt-covered">0</span>)</button>
+          <button type="button" class="filter-pill" data-filter="excluded" aria-pressed="false">Exclus (<span id="cnt-excluded">0</span>)</button>
+        </div>
+        <span class="field-hint">Cliquez sur n'importe quel dossier pour ouvrir sa vue dédiée</span>
+      </div>
+
+      <div class="card" style="overflow:hidden;">
+        <div class="table-wrapper" style="border:0;max-block-size:none;" tabindex="0" role="region" aria-label="Liste des sinistres automobiles">
+          <table class="queue-table">
+            <thead>
+              <tr>
+                <th>Dossier</th>
+                <th>Nature &amp; Contrat</th>
+                <th>Date</th>
+                <th>Montant déclaré</th>
+                <th>Statut attendu</th>
+                <th style="text-align:right;">Action</th>
+              </tr>
+            </thead>
+            <tbody id="queue-tbody">
+              <tr><td colspan="6"><div class="loading-overlay"><span class="spinner"></span> Chargement des dossiers...</div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div style="margin-top:22px;">
+        <p class="section-eyebrow">Laboratoire de résilience — Simuler un cas dégradé en 1 clic (base CLM-SYN-001)</p>
+        <div class="resilience-grid">
+          <button type="button" class="resilience-card" data-perturb="missing_estimate">
+            <span class="badge badge-review" style="width:fit-content;">Test C-03 · Pièce manquante</span>
+            <span class="resilience-card-title">Supprimer le devis de réparation</span>
+            <span class="resilience-card-desc">Vérifie la suspension prudente et le routage automatique vers un gestionnaire.</span>
+          </button>
+          <button type="button" class="resilience-card" data-perturb="backdated_inflated">
+            <span class="badge badge-fraud" style="width:fit-content;">Test C-04 · Contradictions</span>
+            <span class="resilience-card-title">Devis antidaté (-10 j) &amp; montant gonflé (9 800 €)</span>
+            <span class="resilience-card-desc">Déclenche les signaux explicables de fraude et l'escalade SIU sans accusation automatique.</span>
+          </button>
+          <button type="button" class="resilience-card" data-perturb="corrupted_image">
+            <span class="badge badge-excluded" style="width:fit-content;">Test Sécurité · Fichier altéré</span>
+            <span class="resilience-card-title">Photo PNG corrompue (octets aléatoires)</span>
+            <span class="resilience-card-desc">Teste la détection magic-bytes (<code>invalid_input</code>) et la préservation d'un état exploitable.</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- VUE 1B : PAGE DÉDIÉE D'UN DOSSIER (DETAIL PAGE)           -->
+    <!-- ========================================================= -->
+    <section id="view-detail" class="workspace-view" aria-labelledby="detail-heading" hidden>
+      <div id="detail-root">
+        <div class="card card-pad">
+          <div class="loading-overlay"><span class="spinner"></span> Chargement du dossier...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- VUE 2 : DÉCLARER UN SINISTRE (ASSISTANT 3 ÉTAPES)         -->
+    <!-- ========================================================= -->
+    <section id="view-declare" class="workspace-view" aria-labelledby="declare-heading" hidden>
+      <div class="wizard-shell">
+        <div class="view-intro">
+          <div>
+            <h1 id="declare-heading" class="view-title" tabindex="-1">Déclarer un sinistre automobile</h1>
+            <p class="view-subtitle">
+              Parcours guidé en 3 étapes rapides — l'analyse ouvre ensuite directement la fiche de décision complète.
+            </p>
+          </div>
+          <div class="preset-strip" style="margin:0;">
+            <button type="button" class="btn btn-secondary btn-sm" data-preset="covered">Exemple : Couvert</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-preset="excluded">Exemple : Exclu C-02</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-preset="suspicious">Exemple : Suspect</button>
+          </div>
+        </div>
+
+        <div class="stepper" role="tablist" aria-label="Étapes de déclaration">
+          <button type="button" class="step-pill is-active" data-step-btn="1">
+            <span class="step-num">1</span>
+            <div>
+              <div class="step-label">Contrat d'assurance</div>
+              <div class="step-sub">Police catalogue ou sur mesure</div>
+            </div>
+          </button>
+          <button type="button" class="step-pill" data-step-btn="2">
+            <span class="step-num">2</span>
+            <div>
+              <div class="step-label">Circonstances</div>
+              <div class="step-sub">Date, nature, montant &amp; récit</div>
+            </div>
+          </button>
+          <button type="button" class="step-pill" data-step-btn="3">
+            <span class="step-num">3</span>
+            <div>
+              <div class="step-label">Photos &amp; Devis</div>
+              <div class="step-sub">Pièces justificatives multimodales</div>
+            </div>
+          </button>
+        </div>
+
+        <form id="declare-form" class="card card-pad" novalidate>
+          <!-- ÉTAPE 1 : CONTRAT -->
+          <div class="wizard-step" data-step-panel="1">
+            <p class="section-eyebrow">Étape 1 / 3 — Sélectionnez le contrat concerné</p>
+            <div id="policy-cards" class="policy-cards" role="radiogroup" aria-label="Choix de la police d'assurance"></div>
+
+            <div id="custom-policy-panel" class="card card-pad" style="background:var(--surface-subtle);margin-top:12px;" hidden>
+              <p class="section-eyebrow">Paramètres de la police personnalisée</p>
+              <div class="form-grid-3">
+                <div class="field">
+                  <label for="cp-id">Code police</label>
+                  <input id="cp-id" class="input" type="text" value="POL-AXA-CUSTOM-01">
+                </div>
+                <div class="field">
+                  <label for="cp-deductible">Franchise (€)</label>
+                  <input id="cp-deductible" class="input" type="number" min="0" step="50" value="300">
+                </div>
+                <div class="field">
+                  <label for="cp-coverage">Garanties incluses</label>
+                  <input id="cp-coverage" class="input" type="text" value="collision_damage,third_party_liability">
+                </div>
+              </div>
+              <div class="form-grid-2" style="margin-top:12px;">
+                <div class="field">
+                  <label for="cp-from">Début de validité</label>
+                  <input id="cp-from" class="input" type="date" value="2026-01-01">
+                </div>
+                <div class="field">
+                  <label for="cp-to">Fin de validité</label>
+                  <input id="cp-to" class="input" type="date" value="2026-12-31">
+                </div>
+              </div>
+            </div>
+
+            <div class="wizard-footer">
+              <button type="button" class="btn btn-ghost" data-back-queue>← Retour aux dossiers</button>
+              <button type="button" class="btn btn-primary" data-next-step="2">Continuer : Circonstances →</button>
+            </div>
+          </div>
+
+          <!-- ÉTAPE 2 : CIRCONSTANCES -->
+          <div class="wizard-step" data-step-panel="2" hidden>
+            <p class="section-eyebrow">Étape 2 / 3 — Décrivez le sinistre</p>
+            <div class="form-grid-3">
+              <div class="field">
+                <label for="f-claim-id">Référence du dossier</label>
+                <input id="f-claim-id" name="claim_id" class="input" type="text" required value="CLM-AXA-2026-01" data-error="err-claim-id">
+                <div id="err-claim-id" class="error-msg">Veuillez indiquer une référence de dossier.</div>
+              </div>
+              <div class="field">
+                <label for="f-date">Date du sinistre</label>
+                <input id="f-date" name="incident_date" class="input" type="date" required value="2026-11-17" data-error="err-date">
+                <div id="err-date" class="error-msg">Veuillez sélectionner la date de l'incident.</div>
+              </div>
+              <div class="field">
+                <label for="f-type">Nature de l'incident</label>
+                <select id="f-type" name="incident_type" class="input" required>
+                  <option value="collision">Collision / Accident de carrosserie</option>
+                  <option value="mechanical_failure">Panne mécanique</option>
+                  <option value="glass">Bris de glace</option>
+                  <option value="theft">Vol / Effraction</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-grid-2" style="margin-top:14px;">
+              <div class="field">
+                <label for="f-amount">Montant estimé déclaré (€)</label>
+                <input id="f-amount" name="estimated_amount_eur" class="input" type="number" min="0" max="200000" step="50" required value="1850" data-error="err-amount">
+                <div id="err-amount" class="error-msg">Veuillez saisir un montant estimé valide (≥ 0 €).</div>
+              </div>
+              <div class="field">
+                <label for="f-location">Lieu de l'incident</label>
+                <input id="f-location" name="location" class="input" type="text" value="Casablanca — Boulevard d'Anfa">
+              </div>
+            </div>
+
+            <div class="field" style="margin-top:14px;">
+              <label for="f-description">Description des faits et de la zone endommagée</label>
+              <span class="field-hint">Ex. : portière avant gauche, pare-chocs avant, aile arrière droite.</span>
+              <textarea id="f-description" name="description" class="input" rows="3" required data-error="err-desc">Choc latéral gauche sur la portière avant gauche lors d'une manœuvre de stationnement.</textarea>
+              <div id="err-desc" class="error-msg">Veuillez décrire brièvement les circonstances du sinistre.</div>
+            </div>
+
+            <div class="wizard-footer">
+              <button type="button" class="btn btn-secondary" data-prev-step="1">← Étape précédente</button>
+              <button type="button" class="btn btn-primary" data-next-step="3">Continuer : Pièces jointes →</button>
+            </div>
+          </div>
+
+          <!-- ÉTAPE 3 : PIÈCES JUSTIFICATIVES -->
+          <div class="wizard-step" data-step-panel="3" hidden>
+            <p class="section-eyebrow">Étape 3 / 3 — Joignez les photos et le devis de réparation</p>
+            <div class="form-grid-2">
+              <div>
+                <div id="photo-dropzone" class="dropzone" tabindex="0" role="button" aria-label="Déposer ou sélectionner des photos de dommages">
+                  <div class="dropzone-title">Photos des dommages du véhicule</div>
+                  <div class="dropzone-sub">Glissez-déposez ou cliquez (JPG, PNG, WEBP, SVG — max 10 Mo)</div>
+                  <input id="f-photos" type="file" accept=".jpg,.jpeg,.png,.webp,.svg" multiple hidden>
+                </div>
+                <div id="photo-previews" class="file-preview-list"></div>
+              </div>
+              <div>
+                <div id="doc-dropzone" class="dropzone" tabindex="0" role="button" aria-label="Déposer ou sélectionner un devis de réparation">
+                  <div class="dropzone-title">Devis de réparation / Constat</div>
+                  <div class="dropzone-sub">Glissez-déposez ou cliquez (PDF, TXT — max 10 Mo)</div>
+                  <input id="f-docs" type="file" accept=".pdf,.txt" multiple hidden>
+                </div>
+                <div id="doc-previews" class="file-preview-list"></div>
+              </div>
+            </div>
+
+            <div class="wizard-footer">
+              <button type="button" class="btn btn-secondary" data-prev-step="2">← Étape précédente</button>
+              <button type="submit" class="btn btn-primary" id="btn-submit-declare">
+                Lancer l'analyse VeriClaim →
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- VUE 3 : PERFORMANCE & MODÈLES IA                          -->
+    <!-- ========================================================= -->
+    <section id="view-benchmark" class="workspace-view" aria-labelledby="benchmark-heading" hidden>
+      <div class="view-intro">
+        <div>
+          <h1 id="benchmark-heading" class="view-title" tabindex="-1">Performance, Métriques &amp; Modèles IA</h1>
+          <p class="view-subtitle">
+            Évaluation reproductible : 4 cas officiels AXA, 13 dossiers holdout (PDF+PNG), 10 perturbations et YOLOv8n sur VehiDE.
+          </p>
+        </div>
+      </div>
+      <div id="benchmark-content" class="canvas-stack">
+        <div class="card card-pad">
+          <div class="loading-overlay"><span class="spinner"></span> Chargement des métriques d'évaluation...</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ========================================================= -->
+  <!-- DRAWER : ACTION GESTIONNAIRE (REVUE HUMAINE ON-DEMAND)    -->
+  <!-- ========================================================= -->
+  <dialog id="review-drawer" class="dialog-drawer" closedby="any" aria-labelledby="review-drawer-title">
+    <div class="dialog-header">
+      <div>
+        <h1 id="review-drawer-title" class="dialog-title">Statuer sur le dossier</h1>
+        <div id="review-drawer-sub" class="field-hint" style="margin-top:2px;">Validation humaine obligatoire avant clôture</div>
+      </div>
+      <button type="button" class="btn btn-ghost btn-sm" data-close-dialog="review-drawer" aria-label="Fermer">✕</button>
+    </div>
+    <div class="dialog-body">
+      <div id="review-drawer-context" class="disclaimer-box" style="margin:0;"></div>
+      <div class="field">
+        <label for="drawer-hr-action">Décision du gestionnaire AXA</label>
+        <select id="drawer-hr-action" class="input" autofocus>
+          <option value="Demander pieces complementaires">Demander des pièces complémentaires</option>
+          <option value="Confirmer prise en charge apres verification">Confirmer la prise en charge après vérification</option>
+          <option value="Escalader vers enquete SIU (fraude)">Escalader vers l'enquête fraude (SIU)</option>
+          <option value="Confirmer refus de garantie">Confirmer le refus de garantie</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="drawer-hr-id">Identifiant gestionnaire</label>
+        <input id="drawer-hr-id" class="input" type="text" value="GEST-AXA-ONEX-01">
+      </div>
+      <div class="field">
+        <label for="drawer-hr-notes">Motif de vérification &amp; preuves contrôlées</label>
+        <textarea id="drawer-hr-notes" class="input" rows="5"></textarea>
+      </div>
+      <div>
+        <p class="section-eyebrow">Citations attachées au procès-verbal</p>
+        <div id="drawer-hr-cites" class="citation-pills"></div>
+      </div>
+    </div>
+    <div class="dialog-footer">
+      <button type="button" class="btn btn-secondary" data-close-dialog="review-drawer">Fermer</button>
+      <button type="button" class="btn btn-primary" id="btn-drawer-export-pv">Exporter le PV d'audit (JSON)</button>
+    </div>
+  </dialog>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 1 : PARAMÈTRES MOTEURS IA                           -->
+  <!-- ========================================================= -->
+  <dialog id="settings-dialog" closedby="any" aria-labelledby="settings-title">
+    <div class="dialog-header">
+      <h1 id="settings-title" class="dialog-title">Configuration des moteurs IA</h1>
+      <button type="button" class="btn btn-ghost btn-sm" data-close-dialog="settings-dialog" aria-label="Fermer">✕</button>
+    </div>
+    <form id="settings-form" method="dialog">
+      <div class="dialog-body">
+        <div class="disclaimer-box" style="margin-bottom:4px;">
+          Par défaut, <strong>Local CPU</strong> fonctionne hors ligne à coût nul avec <strong>YOLOv8n ONNX (VehiDE)</strong>. Activez <strong>Gemini</strong> pour les PDF scannés et la rédaction IA.
+        </div>
+        <div class="field">
+          <label for="cfg-provider">Fournisseur IA actif</label>
+          <select id="cfg-provider" class="input" autofocus>
+            <option value="local">Local CPU Déterministe (0 $ · Hors ligne)</option>
+            <option value="gemini">Google Gemini Multimodal (Vision + PDF + Courrier)</option>
+            <option value="groq">Groq (LLM rapide OpenAI-compatible)</option>
+            <option value="ollama">Ollama (Serveur local)</option>
+            <option value="openai">OpenAI / Compatible</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="cfg-model">Modèle actif</label>
+          <input id="cfg-model" class="input" type="text" placeholder="ex: gemini-3.5-flash-lite">
+        </div>
+        <div class="field" id="cfg-key-field">
+          <label for="cfg-api-key">Clé API (session uniquement — jamais enregistrée sur disque)</label>
+          <span class="field-hint" id="cfg-key-status">Laissez vide pour utiliser la clé déjà configurée dans .env.</span>
+          <input id="cfg-api-key" class="input" type="password" autocomplete="off" placeholder="Optionnel si déjà présente dans .env">
+        </div>
+      </div>
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-secondary" data-close-dialog="settings-dialog">Annuler</button>
+        <button type="submit" class="btn btn-primary" value="save">Appliquer</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 2 : IMPORTER UN DOSSIER JSON                        -->
+  <!-- ========================================================= -->
+  <dialog id="import-dialog" closedby="any" aria-labelledby="import-title">
+    <div class="dialog-header">
+      <h1 id="import-title" class="dialog-title">Importer un dossier JSON (claim.json)</h1>
+      <button type="button" class="btn btn-ghost btn-sm" data-close-dialog="import-dialog" aria-label="Fermer">✕</button>
+    </div>
+    <form id="import-form">
+      <div class="dialog-body">
+        <p class="field-hint" style="margin:0;">
+          Importez un fichier <code>claim.json</code> ainsi que ses pièces jointes (images, PDF ou devis TXT) pour ouvrir directement sa fiche d'arbitrage.
+        </p>
+        <div class="field">
+          <label for="imp-json">Fichier formulaire JSON</label>
+          <input id="imp-json" class="input" type="file" accept=".json" required>
+        </div>
+        <div class="field">
+          <label for="imp-files">Pièces jointes associées (optionnel)</label>
+          <input id="imp-files" class="input" type="file" accept=".jpg,.jpeg,.png,.webp,.svg,.pdf,.txt" multiple>
+        </div>
+        <div id="imp-error" class="error-msg" style="display:none;"></div>
+      </div>
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-secondary" data-close-dialog="import-dialog">Annuler</button>
+        <button type="submit" class="btn btn-primary" id="btn-run-import">Analyser le dossier</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 3 : LIGHTBOX IMAGE / GRAPHIQUE                      -->
+  <!-- ========================================================= -->
+  <dialog id="lightbox-dialog" class="dialog-wide" closedby="any" aria-labelledby="lightbox-title">
+    <div class="dialog-header">
+      <h1 id="lightbox-title" class="dialog-title">Aperçu visuel</h1>
+      <button type="button" class="btn btn-ghost btn-sm" data-close-dialog="lightbox-dialog" aria-label="Fermer">✕</button>
+    </div>
+    <div class="dialog-body" style="align-items:center;background:#F8FAFC;">
+      <img id="lightbox-img" src="" alt="Aperçu agrandi" style="max-width:100%;max-height:72vh;object-fit:contain;border-radius:6px;background:#FFF;">
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>

@@ -52,8 +52,10 @@ def normalize_coverage_tokens(raw_coverages: list[str]) -> set[str]:
     """Normalize French/English coverage labels to canonical identifiers."""
     normalized: set[str] = set()
     for cov in raw_coverages:
-        key = cov.strip().lower()
-        normalized.add(_COVERAGE_ALIASES.get(key, key))
+        for part in re.split(r"[,;]+", cov):
+            key = part.strip().lower()
+            if key:
+                normalized.add(_COVERAGE_ALIASES.get(key, key))
     return normalized
 
 
