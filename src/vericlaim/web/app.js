@@ -520,7 +520,7 @@ function renderDetailPage(payload) {
   const root = document.getElementById('detail-root');
   if (!root) return;
 
-  const { report, claim, expected, media = [], scenario_label: scenarioLabel } = payload;
+  const { report, claim, expected, media = [], similar_claims: similarClaims = [], scenario_label: scenarioLabel } = payload;
   const dec = report.decision;
   const pa = report.policy_analysis;
   const fa = report.fraud_assessment;
@@ -672,6 +672,7 @@ function renderDetailPage(payload) {
       <div class="detail-actions">
         ${expected ? '<span class="badge badge-covered">✓ Conforme au jeu de référence AXA</span>' : ''}
         <button type="button" class="btn btn-secondary btn-sm" id="btn-back-list">Changer de dossier</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-open-qa-drawer">Assistant IA</button>
         ${primaryActionHtml}
       </div>
     </div>
@@ -712,6 +713,7 @@ function renderDetailPage(payload) {
         <button type="button" class="tab-btn" role="tab" id="t-synth-${esc(uid)}" aria-selected="true" data-panel="p-synth-${esc(uid)}">Synthèse &amp; Pièces</button>
         <button type="button" class="tab-btn" role="tab" id="t-policy-${esc(uid)}" aria-selected="false" data-panel="p-policy-${esc(uid)}">Garanties &amp; Contrat</button>
         <button type="button" class="tab-btn" role="tab" id="t-fraud-${esc(uid)}" aria-selected="false" data-panel="p-fraud-${esc(uid)}">Fraude &amp; Cohérence</button>
+        <button type="button" class="tab-btn" role="tab" id="t-similar-${esc(uid)}" aria-selected="false" data-panel="p-similar-${esc(uid)}">Similaires (${similarClaims.length})</button>
         <button type="button" class="tab-btn" role="tab" id="t-letter-${esc(uid)}" aria-selected="false" data-panel="p-letter-${esc(uid)}">Courrier Assuré</button>
         <button type="button" class="tab-btn" role="tab" id="t-audit-${esc(uid)}" aria-selected="false" data-panel="p-audit-${esc(uid)}">Audit Technique</button>
       </div>
@@ -818,7 +820,43 @@ function renderDetailPage(payload) {
         </div>
       </div>
 
-      <!-- TAB 4 : COURRIER ASSURÉ -->
+      <!-- TAB 4 : DOSSIERS SIMILAIRES (SIMILARITÉ VECTORIELLE TF-IDF) -->
+      <div class="tab-panel" role="tabpanel" id="p-similar-${esc(uid)}" aria-labelledby="t-similar-${esc(uid)}" hidden="until-found">
+        <div class="tab-panel-body">
+          <p class="section-eyebrow">Recherche de dossiers similaires par similarité vectorielle (TF-IDF + Cosinus)</p>
+          ${
+            similarClaims.length
+              ? `<div class="similar-grid">
+                  ${similarClaims
+                    .map((sim) => {
+                      const simPct = Math.round(Number(sim.similarity_score || 0) * 100);
+                      const typeFr = INCIDENT_TYPE_FR[sim.incident_type] || sim.incident_type;
+                      return `
+                        <div class="similar-card">
+                          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                            <strong style="color:var(--axa-navy);font-size:0.96rem;">${esc(sim.claim_id)}</strong>
+                            <span class="badge badge-axa">${simPct} % similaire</span>
+                          </div>
+                          <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, simPct)}%;"></div></div>
+                          <div style="font-size:0.83rem;color:var(--text-secondary);">
+                            <strong>${esc(typeFr)}</strong> · ${esc(sim.policy_id || 'Police')} · <strong>${esc(fmtEur(sim.estimated_amount_eur))}</strong>
+                          </div>
+                          <p style="margin:0;font-size:0.84rem;color:var(--text-muted);">${esc(sim.description)}</p>
+                          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:auto;padding-top:8px;border-top:1px solid var(--border);">
+                            <span class="badge badge-excluded">${esc(sim.outcome_label)}</span>
+                            <button type="button" class="btn btn-secondary btn-sm" data-open-similar="${esc(sim.claim_id)}">Comparer →</button>
+                          </div>
+                        </div>
+                      `;
+                    })
+                    .join('')}
+                </div>`
+              : '<p class="field-hint">Aucun dossier historique similaire disponible.</p>'
+          }
+        </div>
+      </div>
+
+      <!-- TAB 5 : COURRIER ASSURÉ -->
       <div class="tab-panel" role="tabpanel" id="p-letter-${esc(uid)}" aria-labelledby="t-letter-${esc(uid)}" hidden="until-found">
         <div class="tab-panel-body">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
@@ -929,9 +967,17 @@ function renderDetailPage(payload) {
     switchView('queue', 'queue-heading');
   });
 
-  // Topbar primary action (Slide-over Review Drawer OR Jump to Letter tab)
+  // Topbar primary action (Slide-over Review Drawer, Assistant IA Drawer, OR Jump to Letter tab)
   document.getElementById('btn-open-review-drawer')?.addEventListener('click', () => {
     openReviewDrawer(payload);
+  });
+  document.getElementById('btn-open-qa-drawer')?.addEventListener('click', () => {
+    openQADrawer(payload);
+  });
+
+  // Similar claims quick-open buttons
+  root.querySelectorAll('[data-open-similar]').forEach((btn) => {
+    btn.addEventListener('click', () => openBuiltInCase(btn.dataset.openSimilar));
   });
 
   // Accessible tabs wiring
@@ -1035,6 +1081,84 @@ function renderDetailPage(payload) {
   });
 
   document.getElementById('detail-heading')?.focus({ preventScroll: true });
+}
+
+/* ---------- Assistant IA Slide-Over Chat Drawer (EvidenceStore-grounded) ---------- */
+
+function openQADrawer(payload) {
+  const dlg = document.getElementById('qa-drawer');
+  const box = document.getElementById('qa-messages');
+  if (!dlg || !box) return;
+
+  const { report } = payload;
+  document.getElementById('qa-drawer-title').textContent = `Assistant IA — ${report.claim_id}`;
+  box.innerHTML = `
+    <div class="qa-msg qa-msg-assistant">
+      Bonjour ! Je peux répondre à vos questions sur le dossier <strong>${esc(report.claim_id)}</strong> en m'appuyant uniquement sur l'<code>EvidenceStore</code> (${report.evidence_store.evidences.length} preuves) et les clauses du contrat.
+      <div class="qa-msg-meta"><span>Strictement ancré · Zéro accès aux fichiers bruts</span></div>
+    </div>
+  `;
+  dlg.showModal();
+  document.getElementById('qa-input')?.focus();
+}
+
+async function submitQAQuestion(questionText) {
+  const payload = state.currentPayload;
+  const box = document.getElementById('qa-messages');
+  const sendBtn = document.getElementById('btn-qa-send');
+  const input = document.getElementById('qa-input');
+  const q = String(questionText || '').trim();
+  if (!payload || !q || !box) return;
+
+  const userDiv = document.createElement('div');
+  userDiv.className = 'qa-msg qa-msg-user';
+  userDiv.textContent = q;
+  box.append(userDiv);
+
+  const pendingDiv = document.createElement('div');
+  pendingDiv.className = 'qa-msg qa-msg-assistant';
+  pendingDiv.innerHTML = '<span class="field-hint">Analyse des preuves vérifiées...</span>';
+  box.append(pendingDiv);
+  box.scrollTop = box.scrollHeight;
+
+  if (input) input.value = '';
+  if (sendBtn) sendBtn.disabled = true;
+
+  try {
+    const res = await fetch('/api/claims/ask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        question: q,
+        report: payload.report,
+        ...activeProviderBody(),
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || `Erreur serveur (${res.status})`);
+    }
+    const data = await res.json();
+    const citeHtml = (data.citations || [])
+      .map((c) => {
+        const cls = c.startsWith('C-') ? 'cite-pill clause-pill' : 'cite-pill';
+        return `<span class="${cls}">${esc(c)}</span>`;
+      })
+      .join('');
+    pendingDiv.innerHTML = `
+      <div>${esc(data.answer)}</div>
+      ${citeHtml ? `<div class="citation-pills" style="margin-top:8px;">${citeHtml}</div>` : ''}
+      <div class="qa-msg-meta">
+        <span>Source : ${esc(data.provider_used || 'local_grounded')}</span>
+        <span>Citations vérifiées ✓</span>
+      </div>
+    `;
+  } catch (err) {
+    pendingDiv.innerHTML = `<span style="color:var(--danger-accent);font-weight:600;">Erreur : ${esc(err.message)}</span>`;
+  } finally {
+    if (sendBtn) sendBtn.disabled = false;
+    box.scrollTop = box.scrollHeight;
+  }
 }
 
 /* ---------- View 2: 3-Step Guided Wizard ---------- */
@@ -1542,6 +1666,24 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('import-form')?.addEventListener('submit', handleImportSubmit);
 
   // Wizard step controls
+  document.querySelectorAll('[data-qa-suggest]').forEach((chip) => {
+    chip.addEventListener('click', () => submitQAQuestion(chip.dataset.qaSuggest));
+  });
+  const qaForm = document.getElementById('qa-form');
+  const qaInput = document.getElementById('qa-input');
+  qaForm?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    submitQAQuestion(qaInput?.value || '');
+  });
+  // Modern Web Guidance: IME-safe Enter-to-submit with Safari keyCode 229 fallback
+  qaInput?.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      if (event.isComposing || event.keyCode === 229) return;
+      qaForm?.requestSubmit();
+    }
+  });
+
   document.querySelectorAll('[data-step-btn]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const target = Number(btn.dataset.stepBtn);

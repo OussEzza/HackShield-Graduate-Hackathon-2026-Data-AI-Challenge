@@ -352,6 +352,37 @@
   </dialog>
 
   <!-- ========================================================= -->
+  <!-- DRAWER 2 : ASSISTANT IA CONVERSATIONNEL (EVIDENCESTORE)   -->
+  <!-- ========================================================= -->
+  <dialog id="qa-drawer" class="dialog-drawer" closedby="any" aria-labelledby="qa-drawer-title">
+    <div class="dialog-header">
+      <div>
+        <h1 id="qa-drawer-title" class="dialog-title">Assistant IA — Interroger le dossier</h1>
+        <div id="qa-drawer-sub" class="field-hint" style="margin-top:2px;">
+          Réponses strictement ancrées sur l'EvidenceStore et les clauses citées
+        </div>
+      </div>
+      <button type="button" class="btn btn-ghost btn-sm" data-close-dialog="qa-drawer" aria-label="Fermer">✕</button>
+    </div>
+    <div class="dialog-body" style="gap:12px;">
+      <div class="qa-prompts" aria-label="Questions rapides suggérées">
+        <button type="button" class="qa-chip" data-qa-suggest="Pourquoi cette décision a-t-elle été prise ?">Pourquoi cette décision ?</button>
+        <button type="button" class="qa-chip" data-qa-suggest="Comment est calculé le montant d'indemnisation ?">Calcul du montant</button>
+        <button type="button" class="qa-chip" data-qa-suggest="Quels sont les signaux de fraude détectés ?">Signaux de fraude</button>
+        <button type="button" class="qa-chip" data-qa-suggest="Quelles pièces justificatives manquent ?">Pièces manquantes</button>
+      </div>
+      <div id="qa-messages" class="qa-messages" role="log" aria-live="polite" aria-label="Conversation avec l'assistant dossier"></div>
+    </div>
+    <div class="dialog-footer" style="padding:12px 16px;">
+      <form id="qa-form" class="qa-composer">
+        <label for="qa-input" class="visually-hidden">Posez votre question sur ce dossier</label>
+        <textarea id="qa-input" class="qa-textarea" placeholder="Posez une question sur ce dossier (Entrée pour envoyer)..." required></textarea>
+        <button type="submit" class="btn btn-primary" id="btn-qa-send">Envoyer</button>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- ========================================================= -->
   <!-- MODAL 1 : PARAMÈTRES MOTEURS IA                           -->
   <!-- ========================================================= -->
   <dialog id="settings-dialog" closedby="any" aria-labelledby="settings-title">

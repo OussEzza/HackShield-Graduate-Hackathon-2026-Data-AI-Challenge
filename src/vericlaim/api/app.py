@@ -11,8 +11,9 @@ from typing import Annotated, Any, Literal
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
+from vericlaim.analysis import ClaimQAAgent, SimilarClaimsFinder
 from vericlaim.config import ALLOWED_ALL_EXTENSIONS, Settings
 from vericlaim.ingestion import (
     list_available_case_ids,
@@ -70,6 +71,20 @@ class WebPerturbRequest(RuntimeProviderOverride):
 
     scenario: Literal["missing_estimate", "backdated_inflated", "corrupted_image"]
     base_claim_id: str = "CLM-SYN-001"
+
+
+class ClaimAskRequest(RuntimeProviderOverride):
+    """Natural-language Q&A query grounded strictly on a processed ClaimProcessingReport."""
+
+    question: str = Field(min_length=1, max_length=600)
+    report: ClaimProcessingReport
+
+
+class SimilarClaimsRequest(BaseModel):
+    """Find top-K similar reference claims by TF-IDF cosine vector similarity."""
+
+    claim: ClaimInput
+    top_k: int = Field(default=3, ge=1, le=10)
 
 
 def _resolve_orchestrator(
@@ -262,6 +277,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     """Create and configure the FastAPI application and AXA Web Portal."""
     cfg = settings or Settings()
     orchestrator = VeriClaimOrchestrator(cfg)
+    similar_finder = SimilarClaimsFinder(cfg)
+    qa_agent = ClaimQAAgent()
     web_dir = Path(__file__).resolve().parent.parent / "web"
 
     app = FastAPI(
@@ -402,6 +419,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "claim": claim.model_dump(mode="json"),
             "expected": expected_map.get(payload.claim_id),
             "media": _extract_media_previews(report),
+            "similar_claims": [
+                m.model_dump(mode="json") for m in similar_finder.find_similar(claim, top_k=3)
+            ],
             "active_providers": {
                 "llm": active_orch.llm_provider.name,
                 "vision": active_orch.vision_provider.name,
@@ -442,6 +462,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "claim": p_claim.model_dump(mode="json"),
             "expected": None,
             "media": media,
+            "similar_claims": [
+                m.model_dump(mode="json") for m in similar_finder.find_similar(p_claim, top_k=3)
+            ],
             "active_providers": {
                 "llm": active_orch.llm_provider.name,
                 "vision": active_orch.vision_provider.name,
@@ -551,6 +574,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "claim": claim.model_dump(mode="json"),
             "expected": None,
             "media": media,
+            "similar_claims": [
+                m.model_dump(mode="json") for m in similar_finder.find_similar(claim, top_k=3)
+            ],
             "active_providers": {
                 "llm": active_orch.llm_provider.name,
                 "vision": active_orch.vision_provider.name,
@@ -620,11 +646,40 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "claim": claim.model_dump(mode="json"),
             "expected": None,
             "media": media,
+            "similar_claims": [
+                m.model_dump(mode="json") for m in similar_finder.find_similar(claim, top_k=3)
+            ],
             "active_providers": {
                 "llm": active_orch.llm_provider.name,
                 "vision": active_orch.vision_provider.name,
             },
         }
+
+    @app.post("/api/claims/similar")
+    def find_similar_claims(payload: SimilarClaimsRequest) -> dict[str, Any]:
+        """Return top-K similar reference claims using TF-IDF vector cosine similarity."""
+        matches = similar_finder.find_similar(payload.claim, top_k=payload.top_k)
+        return {"similar_claims": [m.model_dump(mode="json") for m in matches]}
+
+    @app.post("/api/claims/ask")
+    def ask_claim_assistant(payload: ClaimAskRequest) -> dict[str, Any]:
+        """Answer a natural-language question strictly grounded on EvidenceStore."""
+        active_orch = _resolve_orchestrator(
+            cfg,
+            orchestrator,
+            provider=payload.provider,
+            model=payload.model,
+            api_key=payload.api_key,
+        )
+        try:
+            qa_resp = qa_agent.ask(
+                report=payload.report,
+                question=payload.question,
+                llm_provider=active_orch.llm_provider,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return qa_resp.model_dump(mode="json")
 
     return app
 

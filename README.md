@@ -102,7 +102,7 @@ FormExtractor           ImageExtractor              DocumentExtractor
 │   ├── vehide-training-metrics.json   # Metriques YOLOv8n VehiDE (Colab T4 + CPU ONNX)
 │   └── figures/                       # Diagramme d'architecture et graphiques d'evaluation
 ├── src/vericlaim/
-│   ├── analysis/                      # policy_rag.py, policy_engine.py, consistency_auditor.py, fraud_engine.py
+│   ├── analysis/                      # policy_rag.py, policy_engine.py, consistency_auditor.py, fraud_engine.py, claim_qa.py, similar_claims.py
 │   ├── api/                           # app.py (FastAPI + serveur Portail Web AXA)
 │   ├── decision/                      # arbiter.py, citation_validator.py, letter_generator.py
 │   ├── evaluation/                    # benchmark_cases.py, runner.py
@@ -117,7 +117,7 @@ FormExtractor           ImageExtractor              DocumentExtractor
 │   ├── logging_utils.py
 │   ├── schemas.py
 │   └── security.py
-├── tests/                             # 30 tests automatises (pytest)
+├── tests/                             # 34 tests automatises (pytest, dont tests adverses & equite)
 ├── pyproject.toml
 ├── requirements.txt
 └── .env.example
@@ -186,13 +186,13 @@ Puis ouvrez :
 - **Documentation OpenAPI / Swagger :** `http://127.0.0.1:8000/docs`
 
 Le portail web comprend :
-- **Poste Gestionnaire (Master → Detail) :** file des dossiers avec filtres, fiche dédiée plein écran sans défilement superflu, galerie visuelle avec boîtes **YOLOv8n**, jauge de vigilance fraude, courrier assuré à en-tête AXA, tiroir latéral de **revue humaine** (export PV JSON) et onglet **Audit Technique (`EvidenceStore`)** ;
+- **Poste Gestionnaire (Master → Detail) :** file des dossiers avec filtres, fiche dédiée plein écran sans défilement superflu, galerie visuelle avec boîtes **YOLOv8n**, jauge de vigilance fraude, **Assistant IA conversationnel** ancré sur l'`EvidenceStore` (tiroir latéral), onglet **Dossiers similaires** (similarité vectorielle TF-IDF + Cosinus), courrier assuré à en-tête AXA, tiroir latéral de **revue humaine** (export PV JSON) et onglet **Audit Technique (`EvidenceStore`)** ;
 - **Laboratoire de résilience (1 clic) :** simulation en direct de pièce manquante (`C-03`), devis antidaté + montant gonflé (`C-04`) et photo PNG corrompue (`invalid_input`) ;
 - **Déclarer un sinistre (assistant 3 étapes) :** sélection de police (catalogue ou police personnalisée), circonstances, glisser-déposer de photos et devis PDF/TXT ;
 - **Performance & IA :** tableau de bord des métriques d'évaluation, mAP@0.5 par classe VehiDE et graphiques zoomables ;
 - **Modales dédiées :** configuration en session des moteurs IA (**Local CPU**, **Gemini**, **Groq**, **Ollama**, **OpenAI**) et import de dossier `claim.json`.
 
-Endpoints REST principaux : `GET /health`, `GET /cases`, `POST /claims/process`, `POST /claims/submit-form`, `POST /claims/upload`, plus les routes portail `/api/policies`, `/api/cases-catalog`, `/api/claims/process-case`, `/api/claims/perturb`, `/api/claims/submit-web`, `/api/evaluation`.
+Endpoints REST principaux : `GET /health`, `GET /cases`, `POST /claims/process`, `POST /claims/submit-form`, `POST /claims/upload`, plus les routes portail `/api/policies`, `/api/cases-catalog`, `/api/claims/process-case`, `/api/claims/perturb`, `/api/claims/submit-web`, `/api/claims/ask`, `/api/claims/similar`, `/api/evaluation`.
 
 ### 2. Lancer l'interface secondaire (Streamlit)
 

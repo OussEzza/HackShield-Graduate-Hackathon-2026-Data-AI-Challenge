@@ -1519,6 +1519,128 @@ details.audit-json pre {
   max-height: 360px;
 }
 
+/* Assistant IA Slide-Over Chat Drawer & Similar Claims (Modern Web Guidance) */
+.qa-prompts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.qa-chip {
+  appearance: none;
+  border: 1px solid #C7D2FE;
+  background: var(--axa-blue-tint);
+  color: var(--axa-blue);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.qa-chip:hover {
+  background: var(--axa-blue);
+  border-color: var(--axa-blue);
+  color: #FFFFFF;
+}
+
+.qa-messages {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  padding: 4px 2px;
+  min-height: 220px;
+}
+
+.qa-msg {
+  max-width: 92%;
+  padding: 11px 14px;
+  border-radius: var(--radius-md);
+  font-size: 0.89rem;
+  line-height: 1.5;
+}
+
+.qa-msg-user {
+  align-self: flex-end;
+  background: var(--axa-blue);
+  color: #FFFFFF;
+  border-bottom-right-radius: 3px;
+}
+
+.qa-msg-assistant {
+  align-self: flex-start;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+  border-bottom-left-radius: 3px;
+}
+
+.qa-msg-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.qa-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  width: 100%;
+}
+
+.qa-textarea {
+  field-sizing: content;
+  width: 100%;
+  height: auto;
+  min-block-size: 2.5lh;
+  max-block-size: 7lh;
+  resize: none;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  font-family: inherit;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  color: var(--text-primary);
+  background: var(--surface);
+}
+
+.qa-textarea:focus {
+  border-color: var(--axa-blue);
+  box-shadow: 0 0 0 3px rgba(0, 0, 143, 0.12);
+  outline: none;
+}
+
+.similar-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 14px;
+}
+
+.similar-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.similar-card:hover {
+  border-color: var(--axa-blue);
+  box-shadow: var(--shadow-sm);
+}
+
 /* Loading & Top-Center Toast (Never covers bottom action buttons!) */
 .loading-overlay {
   display: flex;
