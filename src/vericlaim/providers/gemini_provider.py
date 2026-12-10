@@ -45,7 +45,7 @@ class GeminiMultimodalProvider(LLMProvider, VisionProvider):
     def __init__(
         self,
         api_key: str | None,
-        model: str = "gemini-2.5-flash",
+        model: str = "gemini-3.5-flash-lite",
         timeout_seconds: float = 20.0,
         max_retries: int = 1,
         http_client: httpx.Client | None = None,

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import tempfile
 from datetime import UTC, date, datetime
@@ -80,18 +81,24 @@ _ENTERPRISE_CSS = """
       background-color: #FFFFFF;
       border: 1px solid #E5E7EB;
       border-radius: 8px;
-      padding: 0.75rem 0.9rem;
+      padding: 0.65rem 0.75rem;
   }
   div[data-testid="stMetricLabel"] p {
-      font-size: 0.78rem;
+      font-size: 0.72rem;
       color: #6B7280;
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.02em;
   }
-  div[data-testid="stMetricValue"] {
-      font-size: 1.35rem;
+  div[data-testid="stMetricValue"],
+  div[data-testid="stMetricValue"] * {
+      font-size: 1.0rem !important;
       color: #111827;
+      white-space: normal !important;
+      overflow: visible !important;
+      text-overflow: clip !important;
+      overflow-wrap: anywhere;
+      line-height: 1.25;
   }
   .vc-banner {
       padding: 0.9rem 1.15rem;
@@ -156,7 +163,7 @@ _ENTERPRISE_CSS = """
 
 _PROVIDER_DEFAULT_MODELS: dict[str, str] = {
     "local": "deterministic-cpu",
-    "gemini": "gemini-2.5-flash",
+    "gemini": "gemini-3.5-flash-lite",
     "groq": "llama-3.3-70b-versatile",
     "ollama": "qwen2.5:7b",
     "openai": "gpt-4o-mini",
@@ -213,7 +220,7 @@ def _configure_runtime_settings(base_settings: Settings) -> Settings:
         updates: dict[str, Any] = {"llm_provider": selected_provider}
         if selected_provider == "gemini":
             updates["gemini_api_key"] = api_key_input or None
-            updates["gemini_model"] = model_name or "gemini-2.5-flash"
+            updates["gemini_model"] = model_name or "gemini-3.5-flash-lite"
         elif selected_provider == "groq":
             updates["groq_api_key"] = api_key_input or None
             updates["groq_model"] = model_name or "llama-3.3-70b-versatile"
@@ -252,11 +259,17 @@ def _render_decision_banner(report: ClaimProcessingReport) -> None:
     )
 
 
-def _render_human_review_workflow(report: ClaimProcessingReport) -> None:
+def _render_human_review_workflow(
+    report: ClaimProcessingReport,
+    context_key: str = "",
+) -> None:
     """Provide an auditable human-in-the-loop adjuster action panel."""
     dec = report.decision
     if not dec.needs_human_review:
         return
+
+    sig_src = f"{report.claim_id}|{dec.route}|{','.join(dec.citations)}|{context_key}"
+    widget_suffix = hashlib.sha256(sig_src.encode("utf-8")).hexdigest()[:10]
 
     with st.container(border=True):
         st.subheader("Action gestionnaire — Revue humaine")
@@ -274,12 +287,12 @@ def _render_human_review_workflow(report: ClaimProcessingReport) -> None:
                     "Escalader vers enquete SIU (fraude)",
                     "Confirmer refus de garantie",
                 ],
-                key=f"hr_action_{report.claim_id}",
+                key=f"hr_action_{report.claim_id}_{widget_suffix}",
             )
             reviewer_id = st.text_input(
                 "Identifiant gestionnaire",
                 value="GEST-ONEX-01",
-                key=f"hr_reviewer_{report.claim_id}",
+                key=f"hr_reviewer_{report.claim_id}_{widget_suffix}",
             )
         with col_r2:
             notes = st.text_area(
@@ -287,7 +300,7 @@ def _render_human_review_workflow(report: ClaimProcessingReport) -> None:
                 value=(
                     "Verification effectuee sur les preuves citees : " + ", ".join(dec.citations)
                 ),
-                key=f"hr_notes_{report.claim_id}",
+                key=f"hr_notes_{report.claim_id}_{widget_suffix}",
             )
 
         audit_record = {
@@ -375,6 +388,7 @@ def _render_report(
     claim: ClaimInput,
     expected_entry: dict[str, object] | None,
     cached_images: dict[str, bytes] | None = None,
+    context_key: str = "",
 ) -> None:
     _render_decision_banner(report)
     dec = report.decision
@@ -391,7 +405,7 @@ def _render_report(
     c4.metric("Risque fraude", f"{dec.fraud_score:.2f} ({dec.fraud_risk})")
     c5.metric(
         "Latence / Cout",
-        f"{report.telemetry.total_duration_ms:.1f} ms | ${report.telemetry.estimated_cost_usd:.4f}",
+        f"{report.telemetry.total_duration_ms:.0f} ms | ${report.telemetry.estimated_cost_usd:.4f}",
     )
 
     if expected_entry:
@@ -403,15 +417,15 @@ def _render_report(
             f"required_citations=`{expected_entry.get('required_citations')}`"
         )
 
-    _render_human_review_workflow(report)
+    _render_human_review_workflow(report, context_key=context_key)
 
     tabs = st.tabs(
         [
-            "Synthese & Citations",
-            "EvidenceStore & Pieces",
-            "Contrat & RAG Hybride",
+            "Synthese",
+            "EvidenceStore",
+            "Contrat & RAG",
             "Fraude & Coherence",
-            "Courrier & Telemetrie",
+            "Courrier & Metriques",
         ]
     )
 
@@ -563,32 +577,30 @@ def _render_interactive_claim_form(
     policies = load_policies_catalog(settings.synthetic_dir / "policies.json")
     policy_options = [*sorted(policies.keys()), "Police personnalisee"]
 
-    with st.form("vericlaim_submission_form"):
-        st.markdown(
-            '<div class="vc-section-label">1. Dossier & Police</div>', unsafe_allow_html=True
+    st.markdown(
+        '<div class="vc-section-label">1. Contrat d\'assurance</div>', unsafe_allow_html=True
+    )
+    selected_policy = st.selectbox(
+        "Contrat d'assurance",
+        policy_options,
+        key="form_selected_policy",
+    )
+    if selected_policy != "Police personnalisee":
+        rec = policies[selected_policy]
+        cov_summary = ", ".join(rec.coverage)
+        st.caption(
+            f"Police `{rec.policy_id}` ({rec.product}) — Garanties : `{cov_summary}` "
+            f"| Franchise : `{rec.deductible_eur:.0f} EUR` "
+            f"| Validite : `{rec.effective_from}` au `{rec.effective_to}`"
         )
-        c1, c2, c3 = st.columns(3)
-        with c1:
-            claim_id = st.text_input("Identifiant du dossier", value="CLM-WEB-001")
-            selected_policy = st.selectbox("Contrat d'assurance", policy_options)
-        with c2:
-            incident_date = st.date_input("Date du sinistre", value=date(2026, 11, 17))
-            incident_type = st.selectbox(
-                "Nature du sinistre",
-                ["collision", "mechanical_failure", "theft", "glass"],
-            )
-        with c3:
-            estimated_amount = st.number_input(
-                "Montant estime declare (EUR)",
-                min_value=0.0,
-                max_value=200000.0,
-                value=1850.0,
-                step=50.0,
-            )
-            location = st.text_input("Lieu de l'incident", value="Casablanca - Parking centre")
 
+    with st.form("vericlaim_submission_form"):
         custom_policy: InlinePolicyInput | None = None
         if selected_policy == "Police personnalisee":
+            st.markdown(
+                '<div class="vc-section-label">Parametres de la police personnalisee</div>',
+                unsafe_allow_html=True,
+            )
             p1, p2, p3 = st.columns(3)
             with p1:
                 c_pid = st.text_input("Code police", value="POL-CUSTOM-001")
@@ -609,17 +621,31 @@ def _render_interactive_claim_form(
                 effective_from=c_from.isoformat(),
                 effective_to=c_to.isoformat(),
             )
-        else:
-            rec = policies[selected_policy]
-            cov_summary = ", ".join(rec.coverage)
-            st.caption(
-                f"Police `{rec.policy_id}` ({rec.product}) — Garanties : `{cov_summary}` "
-                f"| Franchise : `{rec.deductible_eur:.0f} EUR` "
-                f"| Validite : `{rec.effective_from}` au `{rec.effective_to}`"
+
+        st.markdown(
+            '<div class="vc-section-label">2. Informations du dossier</div>', unsafe_allow_html=True
+        )
+        c1, c2, c3 = st.columns(3)
+        with c1:
+            claim_id = st.text_input("Identifiant du dossier", value="CLM-WEB-001")
+            location = st.text_input("Lieu de l'incident", value="Casablanca - Parking centre")
+        with c2:
+            incident_date = st.date_input("Date du sinistre", value=date(2026, 11, 17))
+            incident_type = st.selectbox(
+                "Nature du sinistre",
+                ["collision", "mechanical_failure", "theft", "glass"],
+            )
+        with c3:
+            estimated_amount = st.number_input(
+                "Montant estime declare (EUR)",
+                min_value=0.0,
+                max_value=200000.0,
+                value=1850.0,
+                step=50.0,
             )
 
         st.markdown(
-            '<div class="vc-section-label">2. Circonstances du sinistre</div>',
+            '<div class="vc-section-label">3. Circonstances du sinistre</div>',
             unsafe_allow_html=True,
         )
         description = st.text_area(
@@ -629,7 +655,7 @@ def _render_interactive_claim_form(
         )
 
         st.markdown(
-            '<div class="vc-section-label">3. Pieces justificatives</div>',
+            '<div class="vc-section-label">4. Pieces justificatives</div>',
             unsafe_allow_html=True,
         )
         up1, up2 = st.columns(2)
@@ -779,7 +805,7 @@ def main() -> None:
                 allowed_roots=(p_dir, runtime_settings.data_dir),
             )
             st.info(f"Perturbation active : **{perturbation}**")
-            _render_report(report, p_claim, None)
+            _render_report(report, p_claim, None, context_key=perturbation)
 
     else:
         st.sidebar.caption("Deposez un formulaire claim.json et les pieces associees.")

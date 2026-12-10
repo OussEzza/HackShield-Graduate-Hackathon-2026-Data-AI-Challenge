@@ -221,6 +221,25 @@ class BlindArbiter:
                 )
             )
             ev_cites = _dedupe_preserve_order(signal_ev + base_ev + image_ev + policy_ev)
+            reasons: list[str] = []
+            if (
+                fraud_assessment.risk_level == "medium"
+                or fraud_assessment.score > DECISION_THRESHOLDS.max_auto_fraud_score
+            ):
+                reasons.append(f"risque modere ({fraud_assessment.score:.2f})")
+            if consistency.status != "consistent":
+                issue_detail = (
+                    f" : {consistency.summary_issues[0]}" if consistency.summary_issues else ""
+                )
+                reasons.append(f"coherence '{consistency.status}'{issue_detail}")
+            if mean_conf < DECISION_THRESHOLDS.min_auto_confidence:
+                reasons.append(
+                    f"confiance d'extraction ({mean_conf:.2f} < "
+                    f"{DECISION_THRESHOLDS.min_auto_confidence:.2f})"
+                )
+            if not policy_analysis.is_covered:
+                reasons.append("couverture contractuelle non confirmee")
+            reason_text = "; ".join(reasons) if reasons else "verification prudente requise"
             decision = DecisionResult(
                 claim_id=evidence_store.claim_id,
                 decision="human_review",
@@ -236,11 +255,7 @@ class BlindArbiter:
                 confidence=round(min(mean_conf, 0.78), 4),
                 needs_human_review=True,
                 error_states=_dedupe_preserve_order(errors),  # type: ignore[arg-type]
-                explanation=(
-                    "Revue humaine requise par prudence : risque modere, incoherence mineure "
-                    f"({consistency.status}) ou confiance ({mean_conf:.2f}) insuffisante pour "
-                    "un traitement automatique."
-                ),
+                explanation=(f"Revue humaine requise par prudence ({reason_text})."),
             )
             return self._enforce_citations(decision, evidence_store)
 
