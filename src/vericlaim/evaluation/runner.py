@@ -24,6 +24,7 @@ from vericlaim.evaluation.benchmark_cases import (
 )
 from vericlaim.ingestion import load_expected_results, load_synthetic_claims
 from vericlaim.pipeline import VeriClaimOrchestrator
+from vericlaim.providers import LocalOpenCVVisionProvider
 from vericlaim.schemas import ClaimProcessingReport
 
 
@@ -167,6 +168,7 @@ def _generate_figures(
     figures_dir: Path,
     holdout_records: list[dict[str, Any]],
     holdout_summary: dict[str, Any],
+    vehide_metrics: dict[str, Any] | None = None,
 ) -> None:
     figures_dir.mkdir(parents=True, exist_ok=True)
 
@@ -339,11 +341,46 @@ def _generate_figures(
     fig.savefig(figures_dir / "latency_breakdown.png", dpi=180)
     plt.close(fig)
 
+    # 5. VehiDE YOLOv8n per-class mAP@0.5 chart (when real training metrics exist)
+    if vehide_metrics and vehide_metrics.get("per_class_validation"):
+        per_cls = sorted(
+            vehide_metrics["per_class_validation"],
+            key=lambda c: c["mAP50"],
+        )
+        labels = [f"{c['label_fr']} ({c['class']})" for c in per_cls]
+        map50_vals = [c["mAP50"] * 100 for c in per_cls]
+        overall_map = vehide_metrics["overall_validation"]["mAP50"] * 100
+
+        fig, ax = plt.subplots(figsize=(8.4, 4.4), dpi=180)
+        bar_colors = ["#1E7E4A" if v >= overall_map else "#2B6CB0" for v in map50_vals]
+        ax.barh(labels, map50_vals, color=bar_colors)
+        ax.axvline(
+            overall_map,
+            color="#C53030",
+            linestyle="--",
+            linewidth=1.4,
+            label=f"Moyenne globale mAP@0.5 = {overall_map:.1f}%",
+        )
+        ax.set_xlim(0, 88)
+        ax.set_xlabel("mAP@0.5 (%) sur validation VehiDE (n=2 322 images, 6 030 instances)")
+        ax.set_title(
+            "Performance par classe — YOLOv8n entraine sur VehiDE (25 epoques, Tesla T4)",
+            fontsize=10,
+            fontweight="bold",
+        )
+        for idx, val in enumerate(map50_vals):
+            ax.text(val + 1.0, idx, f"{val:.1f}%", va="center", fontsize=8.5)
+        ax.legend(loc="lower right", fontsize=8)
+        fig.tight_layout()
+        fig.savefig(figures_dir / "vehide_per_class_map.png", dpi=180)
+        plt.close(fig)
+
 
 def run_full_evaluation(settings: Settings | None = None) -> dict[str, Any]:
     """Execute starter dev, independent holdout, and perturbation suites and write results."""
     cfg = settings or Settings()
-    orchestrator = VeriClaimOrchestrator(cfg)
+    # Keep cartoon OpenCV benchmarks deterministic even when real VehiDE weights exist
+    orchestrator = VeriClaimOrchestrator(cfg, vision_provider=LocalOpenCVVisionProvider())
     cfg.results_dir.mkdir(parents=True, exist_ok=True)
 
     # 1. Starter synthetic dataset (CLM-SYN-001..004)
@@ -402,13 +439,24 @@ def run_full_evaluation(settings: Settings | None = None) -> dict[str, Any]:
             orchestrator, perturbation_cases, timing_repeats=3
         )
 
-    _generate_figures(cfg.results_dir / "figures", holdout_records, holdout_summary)
+    vehide_path = cfg.results_dir / "vehide-training-metrics.json"
+    vehide_metrics = (
+        json.loads(vehide_path.read_text(encoding="utf-8")) if vehide_path.exists() else None
+    )
 
-    full_summary = {
+    _generate_figures(
+        cfg.results_dir / "figures",
+        holdout_records,
+        holdout_summary,
+        vehide_metrics=vehide_metrics,
+    )
+
+    full_summary: dict[str, Any] = {
         "starter_synthetic": {"summary": starter_summary, "cases": starter_records},
         "independent_holdout": {"summary": holdout_summary, "cases": holdout_records},
         "perturbation_suite": {"summary": pert_summary, "cases": pert_records},
-        "vehide_status": {
+        "vehide_vision_model": vehide_metrics
+        or {
             "downloaded_locally": False,
             "reason": (
                 "Jeu VehiDE (2.35 GB, Apache 2.0) non embarque dans GitHub ; "
@@ -478,5 +526,30 @@ def run_full_evaluation(settings: Settings | None = None) -> dict[str, Any]:
             f"- Citations valides : **{pert_summary['citation_validity_rate'] * 100:.1f}%**",
         ]
     )
+    if vehide_metrics:
+        ov = vehide_metrics["overall_validation"]
+        ds = vehide_metrics["dataset"]
+        md_lines.extend(
+            [
+                "",
+                "## 4. Detecteur visuel YOLOv8n entraine sur VehiDE (Colab T4 GPU -> ONNX CPU)",
+                "",
+                (
+                    f"- Jeu : **{ds['train_images_used']}** images train, "
+                    f"**{ds['val_images_used']}** images val (**{ds['val_instances']}** instances, "
+                    f"**{ds['num_classes']}** classes)"
+                ),
+                (
+                    f"- Validation globale : Precision **{ov['precision'] * 100:.1f}%**, "
+                    f"Rappel **{ov['recall'] * 100:.1f}%**, "
+                    f"mAP@0.5 **{ov['mAP50'] * 100:.1f}%**, "
+                    f"mAP@0.5:0.95 **{ov['mAP50_95'] * 100:.1f}%**"
+                ),
+                (
+                    f"- Latence d'inference : **{ov['gpu_inference_ms']} ms** (Tesla T4 GPU) | "
+                    f"**{ov['cpu_onnx_mean_ms']} ms** (ONNX Runtime CPU local)"
+                ),
+            ]
+        )
     (cfg.results_dir / "evaluation-report.md").write_text("\n".join(md_lines), encoding="utf-8")
     return full_summary

@@ -20,16 +20,16 @@
       },
       "latency_ms": {
         "observations": 20,
-        "mean": 49.559,
-        "p50": 46.361,
-        "p95": 61.153
+        "mean": 12.074,
+        "p50": 11.592,
+        "p95": 16.655
       },
       "stage_mean_ms": {
-        "input_validation_and_classification": 24.341,
-        "multimodal_extraction": 3.233,
-        "policy_consistency_and_fraud_analysis": 16.648,
-        "blind_arbitration_and_citation_validation": 0.374,
-        "letter_generation": 0.023
+        "input_validation_and_classification": 4.521,
+        "multimodal_extraction": 0.85,
+        "policy_consistency_and_fraud_analysis": 5.135,
+        "blind_arbitration_and_citation_validation": 0.065,
+        "letter_generation": 0.008
       },
       "estimated_cost_per_claim_usd": 0.0
     },
@@ -59,7 +59,7 @@
         "required_citations_ok": true,
         "citations_valid": true,
         "error_states": [],
-        "duration_ms": 121.045,
+        "duration_ms": 11.882,
         "notes": ""
       },
       {
@@ -87,7 +87,7 @@
         "error_states": [
           "needs_human_review"
         ],
-        "duration_ms": 54.923,
+        "duration_ms": 8.475,
         "notes": ""
       },
       {
@@ -118,7 +118,7 @@
         "error_states": [
           "needs_human_review"
         ],
-        "duration_ms": 57.014,
+        "duration_ms": 17.587,
         "notes": ""
       },
       {
@@ -144,7 +144,7 @@
         "required_citations_ok": true,
         "citations_valid": true,
         "error_states": [],
-        "duration_ms": 40.178,
+        "duration_ms": 10.821,
         "notes": ""
       }
     ]
@@ -170,16 +170,16 @@
       },
       "latency_ms": {
         "observations": 65,
-        "mean": 185.4,
-        "p50": 151.318,
-        "p95": 338.438
+        "mean": 37.154,
+        "p50": 32.335,
+        "p95": 83.222
       },
       "stage_mean_ms": {
-        "input_validation_and_classification": 88.548,
-        "multimodal_extraction": 99.564,
-        "policy_consistency_and_fraud_analysis": 29.671,
-        "blind_arbitration_and_citation_validation": 1.193,
-        "letter_generation": 0.021
+        "input_validation_and_classification": 33.165,
+        "multimodal_extraction": 20.998,
+        "policy_consistency_and_fraud_analysis": 5.819,
+        "blind_arbitration_and_citation_validation": 0.091,
+        "letter_generation": 0.01
       },
       "estimated_cost_per_claim_usd": 0.0
     },
@@ -209,7 +209,7 @@
         "required_citations_ok": true,
         "citations_valid": true,
         "error_states": [],
-        "duration_ms": 122.828,
+        "duration_ms": 26.216,
         "notes": ""
       },
       {
@@ -237,7 +237,7 @@
         "required_citations_ok": true,
         "citations_valid": true,
         "error_states": [],
-        "duration_ms": 111.31,
+        "duration_ms": 31.563,
         "notes": ""
       },
       {
@@ -265,7 +265,7 @@
         "required_citations_ok": true,
         "citations_valid": true,
         "error_states": [],
-        "duration_ms": 129.052,
+        "duration_ms": 22.438,
         "notes": ""
       },
       {
@@ -293,7 +293,7 @@
         "required_citations_ok": true,
         "citations_valid": true,
         "error_states": [],
-        "duration_ms": 272.757,
+        "duration_ms": 25.835,
         "notes": ""
       },
       {
@@ -319,7 +319,7 @@
         "required_citations_ok": true,
         "citations_valid": true,
         "error_states": [],
-        "duration_ms": 151.191,
+        "duration_ms": 13.496,
         "notes": ""
       },
       {
@@ -345,7 +345,7 @@
         "required_citations_ok": true,
         "citations_valid": true,
         "error_states": [],
-        "duration_ms": 136.108,
+        "duration_ms": 43.302,
         "notes": ""
       },
       {
@@ -371,7 +371,7 @@
         "required_citations_ok": true,
         "citations_valid": true,
         "error_states": [],
-        "duration_ms": 148.685,
+        "duration_ms": 36.732,
         "notes": ""
       },
       {
@@ -399,7 +399,7 @@
         "error_states": [
           "needs_human_review"
         ],
-        "duration_ms": 233.826,
+        "duration_ms": 18.725,
         "notes": ""
       },
       {
@@ -428,7 +428,7 @@
         "error_states": [
           "needs_human_review"
         ],
-        "duration_ms": 145.783,
+        "duration_ms": 22.388,
         "notes": ""
       },
       {
@@ -459,7 +459,7 @@
         "error_states": [
           "needs_human_review"
         ],
-        "duration_ms": 126.77,
+        "duration_ms": 96.154,
         "notes": ""
       },
       {
@@ -491,7 +491,7 @@
         "error_states": [
           "needs_human_review"
         ],
-        "duration_ms": 124.262,
+        "duration_ms": 33.994,
         "notes": ""
       },
       {
@@ -521,7 +521,7 @@
         "error_states": [
           "needs_human_review"
         ],
-        "duration_ms": 124.346,
+        "duration_ms": 39.432,
         "notes": "Cas limite legitime : ecart modere (+30%) -> revue humaine sans escalade fraude."
       },
       {
@@ -553,7 +553,7 @@
         "error_states": [
           "needs_human_review"
         ],
-        "duration_ms": 258.649,
+        "duration_ms": 36.644,
         "notes": "Cas limite d'angle avant-gauche : le systeme sur-escalade en revue humaine (faux positif conservateur de zone)."
       }
     ]
@@ -579,16 +579,16 @@
       },
       "latency_ms": {
         "observations": 30,
-        "mean": 118.214,
-        "p50": 106.886,
-        "p95": 184.922
+        "mean": 54.506,
+        "p50": 48.687,
+        "p95": 121.747
       },
       "stage_mean_ms": {
-        "input_validation_and_classification": 57.008,
-        "multimodal_extraction": 60.115,
-        "policy_consistency_and_fraud_analysis": 29.415,
-        "blind_arbitration_and_citation_validation": 0.313,
-        "letter_generation": 0.02
+        "input_validation_and_classification": 29.667,
+        "multimodal_extraction": 26.002,
+        "policy_consistency_and_fraud_analysis": 9.861,
+        "blind_arbitration_and_citation_validation": 0.156,
+        "letter_generation": 0.014
       },
       "estimated_cost_per_claim_usd": 0.0
     },
@@ -619,7 +619,7 @@
           "invalid_input",
           "needs_human_review"
         ],
-        "duration_ms": 84.39,
+        "duration_ms": 30.334,
         "notes": "Missing attachment"
       },
       {
@@ -649,7 +649,7 @@
           "invalid_input",
           "needs_human_review"
         ],
-        "duration_ms": 161.496,
+        "duration_ms": 24.167,
         "notes": "Corrupted PNG"
       },
       {
@@ -680,7 +680,7 @@
           "low_quality",
           "needs_human_review"
         ],
-        "duration_ms": 124.888,
+        "duration_ms": 32.28,
         "notes": "Blurry image"
       },
       {
@@ -711,7 +711,7 @@
           "low_quality",
           "needs_human_review"
         ],
-        "duration_ms": 131.795,
+        "duration_ms": 30.359,
         "notes": "Dark underexposed image"
       },
       {
@@ -740,7 +740,7 @@
           "low_quality",
           "needs_human_review"
         ],
-        "duration_ms": 92.037,
+        "duration_ms": 28.433,
         "notes": "Empty scanned PDF"
       },
       {
@@ -769,7 +769,7 @@
           "invalid_input",
           "needs_human_review"
         ],
-        "duration_ms": 89.043,
+        "duration_ms": 28.996,
         "notes": "Magic byte spoofed PDF"
       },
       {
@@ -797,7 +797,7 @@
           "invalid_input",
           "needs_human_review"
         ],
-        "duration_ms": 72.094,
+        "duration_ms": 26.075,
         "notes": "Path traversal attack"
       },
       {
@@ -823,7 +823,7 @@
           "invalid_input",
           "needs_human_review"
         ],
-        "duration_ms": 66.666,
+        "duration_ms": 94.029,
         "notes": "Out of domain claim"
       },
       {
@@ -853,7 +853,7 @@
           "invalid_input",
           "needs_human_review"
         ],
-        "duration_ms": 82.083,
+        "duration_ms": 68.378,
         "notes": "Corrupted SVG file"
       },
       {
@@ -884,13 +884,171 @@
         "error_states": [
           "needs_human_review"
         ],
-        "duration_ms": 125.446,
+        "duration_ms": 178.7,
         "notes": "Backdated estimate perturbation"
       }
     ]
   },
-  "vehide_status": {
-    "downloaded_locally": false,
-    "reason": "Jeu VehiDE (2.35 GB, Apache 2.0) non embarque dans GitHub ; adaptateur VIA JSON pret dans src/vericlaim/extractors/vehide_adapter.py pour entrainement GPU Colab."
+  "vehide_vision_model": {
+    "dataset": {
+      "name": "VehiDE (Automatic Vehicle Damage Detection)",
+      "license": "Apache 2.0",
+      "source": "https://www.kaggle.com/datasets/hendrichscullen/vehide-dataset-automatic-vehicle-damage-detection",
+      "train_images_used": 11607,
+      "train_corrupt_skipped": 14,
+      "val_images_used": 2322,
+      "val_corrupt_skipped": 2,
+      "val_instances": 6030,
+      "num_classes": 7
+    },
+    "training": {
+      "architecture": "yolov8n",
+      "parameters_fused": 3134165,
+      "gflops": 8.6,
+      "epochs": 25,
+      "imgsz": 640,
+      "batch_size": 16,
+      "optimizer": "AdamW(lr=0.000909, momentum=0.9)",
+      "hardware": "Google Colab Tesla T4 GPU (14913 MiB)",
+      "training_duration_hours": 1.571,
+      "onnx_export_opset": 12,
+      "onnx_size_mb": 12.2,
+      "onnx_output_shape": [
+        1,
+        11,
+        8400
+      ]
+    },
+    "overall_validation": {
+      "precision": 0.5183,
+      "recall": 0.4238,
+      "mAP50": 0.4211,
+      "mAP50_95": 0.2588,
+      "gpu_inference_ms": 3.3,
+      "cpu_onnx_mean_ms": 1409.21,
+      "cpu_onnx_runs_ms": [
+        1551.9,
+        1381.92,
+        1459.04,
+        1238.9,
+        1414.29
+      ]
+    },
+    "per_class_validation": [
+      {
+        "class": "vo_kinh",
+        "label_fr": "Vitrage brise",
+        "images": 379,
+        "instances": 396,
+        "precision": 0.726,
+        "recall": 0.737,
+        "mAP50": 0.752,
+        "mAP50_95": 0.54
+      },
+      {
+        "class": "mat_bo_phan",
+        "label_fr": "Piece manquante",
+        "images": 402,
+        "instances": 448,
+        "precision": 0.619,
+        "recall": 0.621,
+        "mAP50": 0.6,
+        "mAP50_95": 0.416
+      },
+      {
+        "class": "be_den",
+        "label_fr": "Phare casse",
+        "images": 406,
+        "instances": 458,
+        "precision": 0.537,
+        "recall": 0.45,
+        "mAP50": 0.456,
+        "mAP50_95": 0.237
+      },
+      {
+        "class": "thung",
+        "label_fr": "Perforation / trou",
+        "images": 317,
+        "instances": 416,
+        "precision": 0.479,
+        "recall": 0.435,
+        "mAP50": 0.411,
+        "mAP50_95": 0.251
+      },
+      {
+        "class": "rach",
+        "label_fr": "Dechirure carrosserie",
+        "images": 659,
+        "instances": 963,
+        "precision": 0.417,
+        "recall": 0.251,
+        "mAP50": 0.257,
+        "mAP50_95": 0.142
+      },
+      {
+        "class": "tray_son",
+        "label_fr": "Rayure peinture",
+        "images": 1140,
+        "instances": 2378,
+        "precision": 0.423,
+        "recall": 0.255,
+        "mAP50": 0.257,
+        "mAP50_95": 0.135
+      },
+      {
+        "class": "mop_lom",
+        "label_fr": "Enfoncement / bosse",
+        "images": 749,
+        "instances": 971,
+        "precision": 0.426,
+        "recall": 0.217,
+        "mAP50": 0.215,
+        "mAP50_95": 0.0914
+      }
+    ],
+    "epoch_progression": [
+      {
+        "epoch": 1,
+        "precision": 0.236,
+        "recall": 0.178,
+        "mAP50": 0.141,
+        "mAP50_95": 0.0738
+      },
+      {
+        "epoch": 5,
+        "precision": 0.344,
+        "recall": 0.266,
+        "mAP50": 0.231,
+        "mAP50_95": 0.125
+      },
+      {
+        "epoch": 10,
+        "precision": 0.399,
+        "recall": 0.342,
+        "mAP50": 0.312,
+        "mAP50_95": 0.178
+      },
+      {
+        "epoch": 15,
+        "precision": 0.463,
+        "recall": 0.373,
+        "mAP50": 0.364,
+        "mAP50_95": 0.214
+      },
+      {
+        "epoch": 20,
+        "precision": 0.502,
+        "recall": 0.404,
+        "mAP50": 0.398,
+        "mAP50_95": 0.24
+      },
+      {
+        "epoch": 25,
+        "precision": 0.517,
+        "recall": 0.424,
+        "mAP50": 0.421,
+        "mAP50_95": 0.259
+      }
+    ]
   }
 }

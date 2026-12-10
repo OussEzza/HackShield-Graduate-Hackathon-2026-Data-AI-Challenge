@@ -167,7 +167,8 @@ def test_yolov8_onnx_decoder_inference_and_fallback(tmp_path: Path) -> None:
         iou_threshold=0.45,
     )
     assert len(detections) == 1
-    assert detections[0].label == "bumper_damage"
+    assert detections[0].label == "vo_kinh"
+    assert detections[0].label_fr == "vitrage brise (vo_kinh)"
     assert detections[0].confidence == pytest.approx(0.88, abs=1e-4)
 
     img_path = tmp_path / "vehicle.png"
@@ -186,15 +187,19 @@ def test_yolov8_onnx_decoder_inference_and_fallback(tmp_path: Path) -> None:
     assert yolo.is_available() is True
     result = yolo.analyze_image(img_path)
     assert result["severity"] in {"minor", "moderate", "major"}
-    assert result["damage_types"] == ["bumper_damage"]
+    assert result["damage_types"] == ["vitrage brise (vo_kinh)"]
     assert len(result["detections"]) == 1
 
     annotated_png = render_annotated_image(img_path, result["detections"])
     assert annotated_png.startswith(b"\x89PNG\r\n\x1a\n")
 
 
-def test_provider_factories_and_hybrid_policy_rag() -> None:
-    s_gemini = Settings(llm_provider="gemini", gemini_api_key="fake-gemini-key")
+def test_provider_factories_and_hybrid_policy_rag(tmp_path: Path) -> None:
+    s_gemini = Settings(
+        llm_provider="gemini",
+        gemini_api_key="fake-gemini-key",
+        yolo_model_path=tmp_path / "no_yolo.onnx",
+    )
     llm = build_llm_provider(s_gemini)
     vis = build_vision_provider(s_gemini, llm)
     assert isinstance(llm, GeminiMultimodalProvider)
@@ -215,3 +220,23 @@ def test_provider_factories_and_hybrid_policy_rag() -> None:
     mech_scores = rag.retrieve("mechanical failure without collision excluded")
     assert mech_scores["C-02"].bm25_score > 0
     assert mech_scores["C-02"].rrf_score >= mech_scores["C-05"].rrf_score
+
+
+def test_real_local_vehide_onnx_model_when_present(tmp_path: Path) -> None:
+    settings = Settings()
+    if not settings.yolo_model_path.exists():
+        pytest.skip("Optional local VehiDE ONNX weights not downloaded locally")
+
+    yolo = YOLOv8VehiDEVisionProvider(
+        model_path=settings.yolo_model_path,
+        conf_threshold=settings.yolo_conf_threshold,
+        iou_threshold=settings.yolo_iou_threshold,
+    )
+    assert yolo.is_available() is True
+    assert len(yolo._classes) == 7
+
+    img_path = tmp_path / "sample.png"
+    create_raster_vehicle_photo(img_path, damaged=True)
+    result = yolo.analyze_image(img_path)
+    assert result["severity"] in {"none", "minor", "moderate", "major"}
+    assert "VehiDE" in result["capability_note"]

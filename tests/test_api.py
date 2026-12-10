@@ -12,6 +12,10 @@ from vericlaim.config import Settings
 from vericlaim.evaluation.benchmark_cases import create_pdf_estimate, create_raster_vehicle_photo
 
 
+def _api_settings(tmp_path: Path) -> Settings:
+    return Settings(yolo_model_path=tmp_path / "no_yolo.onnx")
+
+
 def test_api_health_cases_and_process() -> None:
     client = TestClient(create_app(Settings()))
 
@@ -31,7 +35,7 @@ def test_api_health_cases_and_process() -> None:
 
 
 def test_api_upload_valid_and_rejects_disallowed_extension(tmp_path: Path) -> None:
-    client = TestClient(create_app(Settings()))
+    client = TestClient(create_app(_api_settings(tmp_path)))
     img_path = tmp_path / "left-side.png"
     pdf_path = tmp_path / "estimate.pdf"
     create_raster_vehicle_photo(img_path, damaged=True)
@@ -75,7 +79,7 @@ def test_api_upload_valid_and_rejects_disallowed_extension(tmp_path: Path) -> No
 
 
 def test_api_submit_form_without_raw_json(tmp_path: Path) -> None:
-    client = TestClient(create_app(Settings()))
+    client = TestClient(create_app(_api_settings(tmp_path)))
     img_path = tmp_path / "left-side.png"
     pdf_path = tmp_path / "estimate.pdf"
     create_raster_vehicle_photo(img_path, damaged=True)

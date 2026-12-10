@@ -14,26 +14,56 @@ import onnxruntime as ort
 from vericlaim.providers.base import VisionProvider
 
 DEFAULT_VEHIDE_CLASSES: tuple[str, ...] = (
-    "dent",
-    "scratch",
-    "crack",
-    "glass_shatter",
-    "lamp_broken",
-    "tire_flat",
-    "bumper_damage",
-    "door_damage",
+    "be_den",
+    "mat_bo_phan",
+    "mop_lom",
+    "rach",
+    "thung",
+    "tray_son",
+    "vo_kinh",
 )
 
+VEHIDE_LABEL_FR: dict[str, str] = {
+    "be_den": "phare casse (be_den)",
+    "mat_bo_phan": "piece manquante (mat_bo_phan)",
+    "mop_lom": "enfoncement / bosse (mop_lom)",
+    "rach": "dechirure carrosserie (rach)",
+    "thung": "perforation / trou (thung)",
+    "tray_son": "rayure peinture (tray_son)",
+    "vo_kinh": "vitrage brise (vo_kinh)",
+}
+
 _HIGH_SEVERITY_CLASSES: frozenset[str] = frozenset(
-    {"glass_shatter", "lamp_broken", "severe_dent", "total_deformation"}
+    {
+        "vo_kinh",
+        "be_den",
+        "mat_bo_phan",
+        "thung",
+        "glass_shatter",
+        "lamp_broken",
+        "severe_dent",
+        "total_deformation",
+    }
 )
 
 _ZONE_HINTS: dict[str, tuple[str, str]] = {
+    "be_den": ("optique / phare", "front"),
+    "vo_kinh": ("vitrage", "unspecified"),
+    "mat_bo_phan": ("element carrosserie manquant", "unspecified"),
+    "mop_lom": ("carrosserie (enfoncement)", "unspecified"),
+    "tray_son": ("peinture / carrosserie", "unspecified"),
+    "rach": ("carrosserie (dechirure)", "unspecified"),
+    "thung": ("carrosserie (perforation)", "unspecified"),
     "bumper_damage": ("pare-chocs", "front"),
     "door_damage": ("portiere", "left_side"),
     "lamp_broken": ("optique / phare", "front"),
     "glass_shatter": ("vitrage", "unspecified"),
 }
+
+
+def format_vehide_label(raw_label: str) -> str:
+    """Return readable French label for a VehiDE damage class."""
+    return VEHIDE_LABEL_FR.get(raw_label, raw_label)
 
 
 @dataclass(frozen=True)
@@ -42,6 +72,7 @@ class YOLODetection:
 
     class_id: int
     label: str
+    label_fr: str
     confidence: float
     bbox_xyxy: tuple[int, int, int, int]
     area_ratio: float
@@ -50,6 +81,7 @@ class YOLODetection:
         return {
             "class_id": self.class_id,
             "label": self.label,
+            "label_fr": self.label_fr,
             "confidence": round(self.confidence, 4),
             "bbox_xyxy": list(self.bbox_xyxy),
             "area_ratio": round(self.area_ratio, 4),
@@ -156,6 +188,7 @@ def decode_yolov8_output(
             YOLODetection(
                 class_id=cid,
                 label=label,
+                label_fr=format_vehide_label(label),
                 confidence=float(confidences[idx]),
                 bbox_xyxy=(x1, y1, x2, y2),
                 area_ratio=float(area_ratio),
@@ -166,7 +199,7 @@ def decode_yolov8_output(
 
 
 def render_annotated_image(image_path: Path, detections: list[dict[str, Any]]) -> bytes:
-    """Draw bounding boxes and labels onto an image and return PNG bytes."""
+    """Draw bounding boxes and readable labels onto an image and return PNG bytes."""
     raw_bytes = np.fromfile(str(image_path), dtype=np.uint8)
     image = cv2.imdecode(raw_bytes, cv2.IMREAD_COLOR)
     if image is None:
@@ -177,7 +210,7 @@ def render_annotated_image(image_path: Path, detections: list[dict[str, Any]]) -
         if len(bbox) != 4:
             continue
         x1, y1, x2, y2 = (int(v) for v in bbox)
-        label = str(det.get("label", "damage"))
+        label = str(det.get("label_fr") or det.get("label") or "damage")
         conf = float(det.get("confidence", 0.0))
         cv2.rectangle(image, (x1, y1), (x2, y2), (34, 48, 220), 3)
         caption = f"{label} ({conf:.2f})"
@@ -186,7 +219,7 @@ def render_annotated_image(image_path: Path, detections: list[dict[str, Any]]) -
             caption,
             (x1, max(20, y1 - 8)),
             cv2.FONT_HERSHEY_SIMPLEX,
-            0.65,
+            0.55,
             (34, 48, 220),
             2,
             cv2.LINE_AA,
@@ -263,8 +296,8 @@ class YOLOv8VehiDEVisionProvider(VisionProvider):
                 "confidence": 0.78,
                 "detections": [],
                 "capability_note": (
-                    "Detection locale YOLOv8 ONNX (VehiDE) executee sur CPU : aucun dommage "
-                    "au-dessus du seuil de confiance."
+                    "Detection locale YOLOv8n ONNX (VehiDE, mAP@0.5=42.1%) executee sur CPU : "
+                    "aucun dommage au-dessus du seuil de confiance."
                 ),
             }
 
@@ -281,17 +314,17 @@ class YOLOv8VehiDEVisionProvider(VisionProvider):
         zone_label, zone_code = _ZONE_HINTS.get(
             top.label, ("zone detectee par YOLOv8", "unspecified")
         )
-        damage_types = sorted({d.label for d in detections})
+        damage_types_fr = sorted({d.label_fr for d in detections})
 
         return {
             "zone": zone_label,
             "zone_code": zone_code,
-            "damage_types": damage_types,
+            "damage_types": damage_types_fr,
             "severity": severity,
             "confidence": round(top.confidence, 4),
             "detections": [d.to_dict() for d in detections],
             "capability_note": (
-                f"Detection locale YOLOv8 ONNX (VehiDE) sur CPU : {len(detections)} "
-                f"zone(s) detectee(s) ({', '.join(damage_types)})."
+                f"Detection locale YOLOv8n ONNX (VehiDE, mAP@0.5=42.1%) sur CPU : "
+                f"{len(detections)} zone(s) detectee(s) ({', '.join(damage_types_fr)})."
             ),
         }

@@ -65,7 +65,7 @@ def test_blind_arbiter_succeeds_after_raw_documents_are_deleted(tmp_path: Path) 
         ],
     )
 
-    settings = Settings()
+    settings = Settings(yolo_model_path=tmp_path / "no_yolo.onnx")
     orchestrator = VeriClaimOrchestrator(settings)
     report = orchestrator.process_claim(claim, base_dir=raw_dir, allowed_roots=(raw_dir,))
     saved_store = report.evidence_store.model_copy(deep=True)

@@ -1,0 +1,116 @@
+{
+  "dataset": {
+    "name": "VehiDE (Automatic Vehicle Damage Detection)",
+    "license": "Apache 2.0",
+    "source": "https://www.kaggle.com/datasets/hendrichscullen/vehide-dataset-automatic-vehicle-damage-detection",
+    "train_images_used": 11607,
+    "train_corrupt_skipped": 14,
+    "val_images_used": 2322,
+    "val_corrupt_skipped": 2,
+    "val_instances": 6030,
+    "num_classes": 7
+  },
+  "training": {
+    "architecture": "yolov8n",
+    "parameters_fused": 3134165,
+    "gflops": 8.6,
+    "epochs": 25,
+    "imgsz": 640,
+    "batch_size": 16,
+    "optimizer": "AdamW(lr=0.000909, momentum=0.9)",
+    "hardware": "Google Colab Tesla T4 GPU (14913 MiB)",
+    "training_duration_hours": 1.571,
+    "onnx_export_opset": 12,
+    "onnx_size_mb": 12.2,
+    "onnx_output_shape": [1, 11, 8400]
+  },
+  "overall_validation": {
+    "precision": 0.5183,
+    "recall": 0.4238,
+    "mAP50": 0.4211,
+    "mAP50_95": 0.2588,
+    "gpu_inference_ms": 3.3,
+    "cpu_onnx_mean_ms": 1409.21,
+    "cpu_onnx_runs_ms": [1551.9, 1381.92, 1459.04, 1238.9, 1414.29]
+  },
+  "per_class_validation": [
+    {
+      "class": "vo_kinh",
+      "label_fr": "Vitrage brise",
+      "images": 379,
+      "instances": 396,
+      "precision": 0.726,
+      "recall": 0.737,
+      "mAP50": 0.752,
+      "mAP50_95": 0.54
+    },
+    {
+      "class": "mat_bo_phan",
+      "label_fr": "Piece manquante",
+      "images": 402,
+      "instances": 448,
+      "precision": 0.619,
+      "recall": 0.621,
+      "mAP50": 0.6,
+      "mAP50_95": 0.416
+    },
+    {
+      "class": "be_den",
+      "label_fr": "Phare casse",
+      "images": 406,
+      "instances": 458,
+      "precision": 0.537,
+      "recall": 0.45,
+      "mAP50": 0.456,
+      "mAP50_95": 0.237
+    },
+    {
+      "class": "thung",
+      "label_fr": "Perforation / trou",
+      "images": 317,
+      "instances": 416,
+      "precision": 0.479,
+      "recall": 0.435,
+      "mAP50": 0.411,
+      "mAP50_95": 0.251
+    },
+    {
+      "class": "rach",
+      "label_fr": "Dechirure carrosserie",
+      "images": 659,
+      "instances": 963,
+      "precision": 0.417,
+      "recall": 0.251,
+      "mAP50": 0.257,
+      "mAP50_95": 0.142
+    },
+    {
+      "class": "tray_son",
+      "label_fr": "Rayure peinture",
+      "images": 1140,
+      "instances": 2378,
+      "precision": 0.423,
+      "recall": 0.255,
+      "mAP50": 0.257,
+      "mAP50_95": 0.135
+    },
+    {
+      "class": "mop_lom",
+      "label_fr": "Enfoncement / bosse",
+      "images": 749,
+      "instances": 971,
+      "precision": 0.426,
+      "recall": 0.217,
+      "mAP50": 0.215,
+      "mAP50_95": 0.0914
+    }
+  ],
+  "epoch_progression": [
+    {"epoch": 1, "precision": 0.236, "recall": 0.178, "mAP50": 0.141, "mAP50_95": 0.0738},
+    {"epoch": 5, "precision": 0.344, "recall": 0.266, "mAP50": 0.231, "mAP50_95": 0.125},
+    {"epoch": 10, "precision": 0.399, "recall": 0.342, "mAP50": 0.312, "mAP50_95": 0.178},
+    {"epoch": 15, "precision": 0.463, "recall": 0.373, "mAP50": 0.364, "mAP50_95": 0.214},
+    {"epoch": 20, "precision": 0.502, "recall": 0.404, "mAP50": 0.398, "mAP50_95": 0.24},
+    {"epoch": 25, "precision": 0.517, "recall": 0.424, "mAP50": 0.421, "mAP50_95": 0.259}
+  ]
+}

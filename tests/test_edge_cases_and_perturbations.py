@@ -32,9 +32,9 @@ def test_missing_attachment_routes_to_human_review(tmp_path: Path) -> None:
         estimated_amount_eur=1500.0,
         attachments=[AttachmentSpec(type="pdf", path="missing-file.pdf")],
     )
-    report = VeriClaimOrchestrator(Settings()).process_claim(
-        claim, base_dir=tmp_path, allowed_roots=(tmp_path,)
-    )
+    report = VeriClaimOrchestrator(
+        Settings(yolo_model_path=tmp_path / "no_yolo.onnx")
+    ).process_claim(claim, base_dir=tmp_path, allowed_roots=(tmp_path,))
     assert report.decision.decision == "human_review"
     assert report.decision.needs_human_review is True
     assert "invalid_input" in report.decision.error_states
@@ -49,9 +49,9 @@ def test_magic_byte_spoofed_pdf_rejected(tmp_path: Path) -> None:
         incident=IncidentInput(date="2026-10-01", type="collision", description="Choc"),
         attachments=[AttachmentSpec(type="pdf", path="fake.pdf")],
     )
-    report = VeriClaimOrchestrator(Settings()).process_claim(
-        claim, base_dir=tmp_path, allowed_roots=(tmp_path,)
-    )
+    report = VeriClaimOrchestrator(
+        Settings(yolo_model_path=tmp_path / "no_yolo.onnx")
+    ).process_claim(claim, base_dir=tmp_path, allowed_roots=(tmp_path,))
     assert report.decision.decision == "human_review"
     assert "invalid_input" in report.decision.error_states
 
@@ -63,9 +63,9 @@ def test_path_traversal_attempt_is_blocked(tmp_path: Path) -> None:
         incident=IncidentInput(date="2026-10-01", type="collision", description="Choc"),
         attachments=[AttachmentSpec(type="pdf", path="../../.env")],
     )
-    report = VeriClaimOrchestrator(Settings()).process_claim(
-        claim, base_dir=tmp_path, allowed_roots=(tmp_path,)
-    )
+    report = VeriClaimOrchestrator(
+        Settings(yolo_model_path=tmp_path / "no_yolo.onnx")
+    ).process_claim(claim, base_dir=tmp_path, allowed_roots=(tmp_path,))
     assert report.decision.decision == "human_review"
     assert "invalid_input" in report.decision.error_states
     assert report.validated_attachments[0].is_valid is False
@@ -104,9 +104,9 @@ def test_blurry_image_triggers_low_quality_human_review(tmp_path: Path) -> None:
             AttachmentSpec(type="pdf", path="est.pdf"),
         ],
     )
-    report = VeriClaimOrchestrator(Settings()).process_claim(
-        claim, base_dir=tmp_path, allowed_roots=(tmp_path,)
-    )
+    report = VeriClaimOrchestrator(
+        Settings(yolo_model_path=tmp_path / "no_yolo.onnx")
+    ).process_claim(claim, base_dir=tmp_path, allowed_roots=(tmp_path,))
     assert report.decision.decision == "human_review"
     assert "low_quality" in report.decision.error_states
 
@@ -126,9 +126,9 @@ def test_missing_policy_triggers_human_review(tmp_path: Path) -> None:
             AttachmentSpec(type="pdf", path="est.pdf"),
         ],
     )
-    report = VeriClaimOrchestrator(Settings()).process_claim(
-        claim, base_dir=tmp_path, allowed_roots=(tmp_path,)
-    )
+    report = VeriClaimOrchestrator(
+        Settings(yolo_model_path=tmp_path / "no_yolo.onnx")
+    ).process_claim(claim, base_dir=tmp_path, allowed_roots=(tmp_path,))
     assert report.decision.decision == "human_review"
     assert report.policy_analysis.policy_found is False
 

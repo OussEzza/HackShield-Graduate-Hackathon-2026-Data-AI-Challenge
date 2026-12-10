@@ -6,7 +6,7 @@
 - Exactitude du routage : **100.0%**
 - Taux de revue humaine : **50.0%**
 - Citations valides : **100.0%**
-- Latence moyenne / p95 : **49.56 ms** / **61.15 ms**
+- Latence moyenne / p95 : **12.07 ms** / **16.66 ms**
 
 | Dossier | Attendu | Obtenu | Route | Fraude | Montant | Citations requises OK |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -22,10 +22,16 @@
 - Taux de revue humaine : **46.2%**
 - Fraude — Precision: **1.00**, Rappel: **1.00**, F1: **1.00**
 - Extraction exact-match (date + montant devis) : **100.0%**
-- Latence moyenne / p95 : **185.40 ms** / **338.44 ms**
+- Latence moyenne / p95 : **37.15 ms** / **83.22 ms**
 
 ## 3. Suite de perturbations & robustesse (n=10)
 
 - Routage prudent exact : **100.0%**
 - Taux de sortie invalide : **0.0%**
 - Citations valides : **100.0%**
+
+## 4. Detecteur visuel YOLOv8n entraine sur VehiDE (Colab T4 GPU -> ONNX CPU)
+
+- Jeu : **11607** images train, **2322** images val (**6030** instances, **7** classes)
+- Validation globale : Precision **51.8%**, Rappel **42.4%**, mAP@0.5 **42.1%**, mAP@0.5:0.95 **25.9%**
+- Latence d'inference : **3.3 ms** (Tesla T4 GPU) | **1409.21 ms** (ONNX Runtime CPU local)
