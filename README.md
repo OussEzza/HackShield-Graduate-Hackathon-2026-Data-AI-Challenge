@@ -88,7 +88,8 @@ FormExtractor           ImageExtractor              DocumentExtractor
 │   ├── synthetic-dataset/             # 4 dossiers synthetiques, polices et contrat C-01..C-05
 │   └── vehide/README.md               # Instructions d'acquisition locale de VehiDE (Apache 2.0)
 ├── models/
-│   └── vehide_classes.json            # 7 classes VehiDE (poids .onnx locaux non commites)
+│   ├── vehide_classes.json            # 7 classes VehiDE
+│   └── vehide_yolov8.onnx             # Poids YOLOv8n entraines sur VehiDE (12,2 Mo, CPU ONNX)
 ├── notebooks/
 │   └── train_vehide_yolov8_colab.ipynb # Notebook Colab GPU pour entrainer YOLOv8n sur VehiDE
 ├── report/
@@ -200,7 +201,7 @@ Les mesures complètes sont enregistrées dans [results/evaluation-summary.json]
 - **Jeu :** **11 607** images d'entraînement et **2 322** images de validation (**6 030** instances, **7** classes de dommages VehiDE, 25 époques en 1,57 h sur Tesla T4).
 - **Performance globale :** Precision **51,8 %** | Rappel **42,4 %** | **mAP@0.5 = 42,1 %** | **mAP@0.5:0.95 = 25,9 %**.
 - **Classes fortes vs. subtiles :** Vitrage brisé `vo_kinh` (**75,2 %** mAP@0.5) et pièce manquante `mat_bo_phan` (**60,0 %**) contre rayures `tray_son` (**25,7 %**) et bosses `mop_lom` (**21,5 %**), justifiant la revue humaine sur les sinistres ambigus.
-- **Inférence locale CPU (`models/vehide_yolov8.onnx`, 12,2 Mo) :** **1 409 ms** en moyenne par photo via `onnxruntime` (`3,3 ms` sur GPU T4). Le fichier `.onnx` est ignoré dans Git (`.gitignore`) ; relancez le notebook Colab ou placez le fichier localement dans `models/vehide_yolov8.onnx`.
+- **Inférence locale CPU (`models/vehide_yolov8.onnx`, 12,2 Mo) :** **1 409 ms** en moyenne par photo via `onnxruntime` (`3,3 ms` sur GPU T4). Le modèle exporté est inclus directement dans le dépôt (`models/vehide_yolov8.onnx`) pour une exécution immédiate sur CPU sans GPU ni ré-entraînement.
 
 *Note méthodologique : ces jeux comportent un nombre limité de cas synthétiques (4 cas de référence, 13 cas holdout, 10 perturbations) et valident la cohérence logicielle et contractuelle du prototype plutôt qu'une généralisation statistique en production.*
 

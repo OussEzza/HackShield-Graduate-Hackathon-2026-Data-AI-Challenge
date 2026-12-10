@@ -18,6 +18,7 @@ data/vehide/*
 !data/vehide/README.md
 models/*.pt
 models/*.onnx
+!models/vehide_yolov8.onnx
 *.pdf.tmp
 *.log
 participants-github.csv
