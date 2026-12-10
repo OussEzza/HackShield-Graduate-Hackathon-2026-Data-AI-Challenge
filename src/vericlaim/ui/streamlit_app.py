@@ -29,71 +29,127 @@ from vericlaim.schemas import (
 )
 
 st.set_page_config(
-    page_title="VeriClaim — Arbitrage Sinistres Auto | ONEX",
-    page_icon="🛡️",
+    page_title="VeriClaim | Arbitrage Sinistres Automobile — ONEX",
+    page_icon=None,
     layout="wide",
 )
 
 _ENTERPRISE_CSS = """
 <style>
-  .stApp {
-      background-color: #F6F8FB;
-      color: #1A2433;
+  .block-container {
+      padding-top: 1.5rem;
+      padding-bottom: 2.5rem;
+      max-width: 1240px;
   }
-  .vc-header {
-      background: #0F2A4A;
-      color: #FFFFFF;
-      padding: 1.1rem 1.4rem;
-      border-radius: 6px;
-      margin-bottom: 1rem;
-      border-left: 6px solid #2B6CB0;
+  .vc-topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding-bottom: 0.9rem;
+      margin-bottom: 1.25rem;
+      border-bottom: 1px solid #E5E7EB;
   }
-  .vc-header h1 {
+  .vc-topbar-title {
       margin: 0;
-      font-size: 1.45rem;
+      font-size: 1.4rem;
       font-weight: 700;
-      letter-spacing: -0.01em;
+      color: #111827;
+      letter-spacing: -0.015em;
   }
-  .vc-header p {
-      margin: 0.25rem 0 0 0;
-      font-size: 0.9rem;
-      color: #D6E2F0;
+  .vc-topbar-sub {
+      margin: 0.2rem 0 0 0;
+      font-size: 0.875rem;
+      color: #4B5563;
+  }
+  .vc-pills {
+      display: flex;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+  }
+  .vc-pill {
+      display: inline-block;
+      padding: 0.22rem 0.6rem;
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: #1F2937;
+      background: #F3F4F6;
+      border: 1px solid #E5E7EB;
+      border-radius: 4px;
+  }
+  div[data-testid="stMetric"] {
+      background-color: #FFFFFF;
+      border: 1px solid #E5E7EB;
+      border-radius: 8px;
+      padding: 0.75rem 0.9rem;
+  }
+  div[data-testid="stMetricLabel"] p {
+      font-size: 0.78rem;
+      color: #6B7280;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+  }
+  div[data-testid="stMetricValue"] {
+      font-size: 1.35rem;
+      color: #111827;
   }
   .vc-banner {
-      padding: 0.9rem 1.2rem;
+      padding: 0.9rem 1.15rem;
       border-radius: 6px;
-      margin-bottom: 1rem;
-      font-weight: 600;
-      border-left: 6px solid;
+      margin: 0.5rem 0 1rem 0;
+      border: 1px solid #E5E7EB;
+      border-left-width: 4px;
+  }
+  .vc-banner-title {
+      font-size: 0.96rem;
+      font-weight: 700;
+      margin-bottom: 0.2rem;
+  }
+  .vc-banner-body {
+      font-size: 0.88rem;
+      font-weight: 400;
+      line-height: 1.45;
   }
   .vc-covered {
-      background: #E8F5EE;
-      color: #135432;
-      border-color: #1E7E4A;
+      background: #F0FDF4;
+      color: #14532D;
+      border-color: #BBF7D0;
+      border-left-color: #15803D;
   }
   .vc-not-covered {
-      background: #F4F5F7;
-      color: #2D3748;
-      border-color: #4A5568;
+      background: #F8FAFC;
+      color: #1E293B;
+      border-color: #E2E8F0;
+      border-left-color: #475569;
   }
   .vc-human {
-      background: #FFF7E6;
-      color: #7C4A03;
-      border-color: #D97706;
+      background: #FFFBEB;
+      color: #78350F;
+      border-color: #FDE68A;
+      border-left-color: #D97706;
   }
   .vc-fraud {
-      background: #FDECEC;
+      background: #FEF2F2;
       color: #7F1D1D;
-      border-color: #C53030;
+      border-color: #FECACA;
+      border-left-color: #B91C1C;
   }
   .vc-disclaimer {
-      background: #EDF2F7;
-      border-left: 4px solid #4A5568;
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 6px;
       padding: 0.65rem 0.9rem;
-      font-size: 0.85rem;
-      color: #2D3748;
-      border-radius: 4px;
-      margin-top: 0.5rem;
+      font-size: 0.84rem;
+      color: #334155;
+      margin: 0.5rem 0 0.75rem 0;
+  }
+  .vc-section-label {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #374151;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      margin: 0.6rem 0 0.35rem 0;
   }
 </style>
 """
@@ -107,10 +163,9 @@ _PROVIDER_DEFAULT_MODELS: dict[str, str] = {
 }
 
 
-def _configure_runtime_settings(base_settings: Settings) -> tuple[Settings, dict[str, Any]]:
-    """Render sidebar AI provider controls without persisting secrets to disk."""
-    with st.sidebar:
-        st.subheader("Moteurs IA & Vision")
+def _configure_runtime_settings(base_settings: Settings) -> Settings:
+    """Render sidebar AI provider controls inside a clean collapsed expander."""
+    with st.sidebar, st.expander("Configuration des moteurs IA", expanded=False):
         providers = ["local", "gemini", "groq", "ollama", "openai"]
         default_idx = (
             providers.index(base_settings.llm_provider)
@@ -122,8 +177,8 @@ def _configure_runtime_settings(base_settings: Settings) -> tuple[Settings, dict
             providers,
             index=default_idx,
             help=(
-                "local = 100% CPU hors ligne ($0). gemini/groq/openai utilisent votre cle "
-                "locale (.env ou saisie ci-dessous, jamais enregistree sur disque)."
+                "local = execution 100% locale sur CPU ($0). gemini/groq/openai utilisent "
+                "votre cle locale (.env ou saisie ci-dessous, jamais enregistree sur disque)."
             ),
         )
         default_model = _PROVIDER_DEFAULT_MODELS.get(selected_provider, "")
@@ -152,7 +207,7 @@ def _configure_runtime_settings(base_settings: Settings) -> tuple[Settings, dict
                 f"Cle API ({selected_provider})",
                 value=env_key,
                 type="password",
-                placeholder="Collez votre cle API (session uniquement)",
+                placeholder="Collez votre cle (session uniquement)",
             )
 
         updates: dict[str, Any] = {"llm_provider": selected_provider}
@@ -168,33 +223,29 @@ def _configure_runtime_settings(base_settings: Settings) -> tuple[Settings, dict
             updates["llm_api_key"] = api_key_input or None
             updates["llm_model"] = model_name or "gpt-4o-mini"
 
-        runtime_settings = base_settings.model_copy(update=updates)
-
-    return runtime_settings, {"selected_provider": selected_provider}
+        return base_settings.model_copy(update=updates)
 
 
 def _render_decision_banner(report: ClaimProcessingReport) -> None:
     dec = report.decision
     if dec.route == "fraud_review":
         css_cls = "vc-fraud"
-        title = "REVUE FRAUDE REQUISE — ESCALADE GESTIONNAIRE"
+        title = "Revue fraude requise — Escalade gestionnaire"
     elif dec.needs_human_review or dec.decision == "human_review":
         css_cls = "vc-human"
-        title = "REVUE HUMAINE OBLIGATOIRE — DOSSIER SUSPENDU"
+        title = "Revue humaine obligatoire — Dossier suspendu"
     elif dec.decision == "covered":
         css_cls = "vc-covered"
-        title = "COUVERT — DECISION AUTOMATIQUE VALIDEE"
+        title = "Couvert — Decision automatique validee"
     else:
         css_cls = "vc-not-covered"
-        title = "NON COUVERT — EXCLUSION CONTRACTUELLE"
+        title = "Non couvert — Exclusion contractuelle"
 
     st.markdown(
         f"""
         <div class="vc-banner {css_cls}">
-            <div style="font-size:1.05rem;">{title}</div>
-            <div style="font-weight:400; font-size:0.9rem; margin-top:0.25rem;">
-                {dec.explanation}
-            </div>
+            <div class="vc-banner-title">{title}</div>
+            <div class="vc-banner-body">{dec.explanation}</div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -208,10 +259,10 @@ def _render_human_review_workflow(report: ClaimProcessingReport) -> None:
         return
 
     with st.container(border=True):
-        st.subheader("Action Gestionnaire — Workflow de Revue Humaine")
-        st.write(
-            "Ce dossier necessite une validation humaine avant cloture. "
-            "Enregistrez ci-dessous votre decision d'audit."
+        st.subheader("Action gestionnaire — Revue humaine")
+        st.caption(
+            "Ce dossier requiert une validation humaine avant cloture. "
+            "Consignez votre decision d'audit ci-dessous."
         )
         col_r1, col_r2 = st.columns([1, 2])
         with col_r1:
@@ -250,7 +301,7 @@ def _render_human_review_workflow(report: ClaimProcessingReport) -> None:
             "reviewed_at_utc": datetime.now(UTC).isoformat(),
         }
         st.download_button(
-            "Exporter le proces-verbal de revue humaine (JSON)",
+            "Exporter le proces-verbal de revue (JSON)",
             data=json.dumps(audit_record, indent=2, ensure_ascii=False),
             file_name=f"{report.claim_id}_human_review_audit.json",
             mime="application/json",
@@ -263,7 +314,7 @@ def _apply_perturbation(
     perturbation: str,
     tmp_dir: Path,
 ) -> tuple[ClaimInput, Path]:
-    """Create a controlled perturbed copy of a claim for live jury demonstrations."""
+    """Create a controlled perturbed copy of a claim for live robustness testing."""
     if perturbation == "Supprimer le devis (piece manquante C-03)":
         filtered = [
             att for att in claim.normalized_attachments() if att.type not in {"pdf", "text"}
@@ -337,10 +388,7 @@ def _render_report(
         if dec.eligible_amount_eur is not None
         else "En attente",
     )
-    c4.metric(
-        "Risque fraude",
-        f"{dec.fraud_score:.2f} ({dec.fraud_risk})",
-    )
+    c4.metric("Risque fraude", f"{dec.fraud_score:.2f} ({dec.fraud_risk})")
     c5.metric(
         "Latence / Cout",
         f"{report.telemetry.total_duration_ms:.1f} ms | ${report.telemetry.estimated_cost_usd:.4f}",
@@ -359,21 +407,21 @@ def _render_report(
 
     tabs = st.tabs(
         [
-            "1. Synthese & Citations",
-            "2. EvidenceStore & Pieces",
-            "3. Contrat & RAG Hybride",
-            "4. Analyse Fraude & Coherence",
-            "5. Lettre & Telemetrie",
+            "Synthese & Citations",
+            "EvidenceStore & Pieces",
+            "Contrat & RAG Hybride",
+            "Fraude & Coherence",
+            "Courrier & Telemetrie",
         ]
     )
 
     with tabs[0]:
-        col_a, col_b = st.columns([1.2, 1])
+        col_a, col_b = st.columns([1.15, 1])
         with col_a:
             st.subheader("Dossier entrant")
             st.json(claim.model_dump(mode="json"))
         with col_b:
-            st.subheader("Decision structuree (JSON)")
+            st.subheader("Decision structuree")
             st.json(dec.model_dump(mode="json"))
             st.write("**Citations verifiees :**", ", ".join(f"`{c}`" for c in dec.citations))
             if dec.error_states:
@@ -397,14 +445,16 @@ def _render_report(
         att_rows = [att.model_dump() for att in report.validated_attachments]
         st.dataframe(pd.DataFrame(att_rows), use_container_width=True, hide_index=True)
 
-        with st.expander("Apercu des images analysees & JSON contrat EvidenceStore"):
+        with st.expander("Images analysees et contrat JSON EvidenceStore"):
             if cached_images:
-                for fname, img_bytes in cached_images.items():
-                    if fname.lower().endswith(".svg"):
-                        st.caption(fname)
-                        st.image(img_bytes.decode("utf-8"), width=420)
-                    else:
-                        st.image(img_bytes, caption=fname, width=420)
+                cols = st.columns(min(2, len(cached_images)))
+                for idx, (fname, img_bytes) in enumerate(cached_images.items()):
+                    with cols[idx % len(cols)]:
+                        if fname.lower().endswith(".svg"):
+                            st.caption(fname)
+                            st.image(img_bytes.decode("utf-8"), use_container_width=True)
+                        else:
+                            st.image(img_bytes, caption=fname, use_container_width=True)
             else:
                 for att in report.validated_attachments:
                     if (
@@ -480,7 +530,7 @@ def _render_report(
         else:
             st.info(" ; ".join(fa.summary_signals))
 
-        st.subheader(f"Audit de coherence : `{cr.status}`")
+        st.subheader(f"Audit de coherence : {cr.status}")
         if cr.issues:
             st.dataframe(
                 pd.DataFrame([i.model_dump() for i in cr.issues]),
@@ -498,7 +548,7 @@ def _render_report(
         tel_df = pd.DataFrame([m.model_dump() for m in report.telemetry.stage_metrics])
         st.dataframe(tel_df, use_container_width=True, hide_index=True)
         st.caption(
-            f"Mode fournisseur : `{report.telemetry.provider_mode}` | "
+            f"Mode : `{report.telemetry.provider_mode}` | "
             f"EvidenceStore valide : `{report.telemetry.evidence_store_valid}` | "
             f"Citations valides : `{report.telemetry.citations_valid}` | "
             f"Retries schema : `{report.telemetry.schema_retries}`"
@@ -514,11 +564,13 @@ def _render_interactive_claim_form(
     policy_options = [*sorted(policies.keys()), "Police personnalisee"]
 
     with st.form("vericlaim_submission_form"):
-        st.subheader("Declaration interactive de sinistre automobile")
+        st.markdown(
+            '<div class="vc-section-label">1. Dossier & Police</div>', unsafe_allow_html=True
+        )
         c1, c2, c3 = st.columns(3)
         with c1:
             claim_id = st.text_input("Identifiant du dossier", value="CLM-WEB-001")
-            selected_policy = st.selectbox("Contrat / Police d'assurance", policy_options)
+            selected_policy = st.selectbox("Contrat d'assurance", policy_options)
         with c2:
             incident_date = st.date_input("Date du sinistre", value=date(2026, 11, 17))
             incident_type = st.selectbox(
@@ -534,12 +586,6 @@ def _render_interactive_claim_form(
                 step=50.0,
             )
             location = st.text_input("Lieu de l'incident", value="Casablanca - Parking centre")
-
-        description = st.text_area(
-            "Circonstances et dommages constates",
-            value="Choc lateral gauche sur la portiere avant gauche lors d'une manoeuvre.",
-            height=90,
-        )
 
         custom_policy: InlinePolicyInput | None = None
         if selected_policy == "Police personnalisee":
@@ -565,12 +611,27 @@ def _render_interactive_claim_form(
             )
         else:
             rec = policies[selected_policy]
+            cov_summary = ", ".join(rec.coverage)
             st.caption(
-                f"Police selectionnee : `{rec.product}` | Garanties : `{rec.coverage}` | "
-                f"Franchise : `{rec.deductible_eur:.0f} EUR` | "
-                f"Validite : `{rec.effective_from}` -> `{rec.effective_to}`"
+                f"Police `{rec.policy_id}` ({rec.product}) — Garanties : `{cov_summary}` "
+                f"| Franchise : `{rec.deductible_eur:.0f} EUR` "
+                f"| Validite : `{rec.effective_from}` au `{rec.effective_to}`"
             )
 
+        st.markdown(
+            '<div class="vc-section-label">2. Circonstances du sinistre</div>',
+            unsafe_allow_html=True,
+        )
+        description = st.text_area(
+            "Description des faits et dommages constates",
+            value="Choc lateral gauche sur la portiere avant gauche lors d'une manoeuvre.",
+            height=90,
+        )
+
+        st.markdown(
+            '<div class="vc-section-label">3. Pieces justificatives</div>',
+            unsafe_allow_html=True,
+        )
         up1, up2 = st.columns(2)
         with up1:
             uploaded_images = st.file_uploader(
@@ -585,7 +646,7 @@ def _render_interactive_claim_form(
                 accept_multiple_files=True,
             )
 
-        submitted = st.form_submit_button("Soumettre et analyser le sinistre", type="primary")
+        submitted = st.form_submit_button("Analyser le sinistre", type="primary")
 
     if submitted:
         attachments: list[AttachmentSpec] = []
@@ -619,14 +680,13 @@ def _render_interactive_claim_form(
                 attachments=attachments,
                 reported_by="policyholder",
             )
-            with st.spinner("Analyse multimodale, RAG contractuel et arbitrage en cours..."):
+            with st.spinner("Extraction multimodale, analyse contractuelle et arbitrage..."):
                 report = orchestrator.process_claim(
                     claim,
                     base_dir=tmp_dir,
                     allowed_roots=(tmp_dir,),
                 )
 
-            # Annotate YOLOv8 bounding boxes if detections were produced
             for ev in report.evidence_store.evidences:
                 if ev.source_type == "image" and ev.attributes.get("detections"):
                     src_name = ev.source_ref.split("#", 1)[0]
@@ -641,51 +701,58 @@ def _render_interactive_claim_form(
     if "last_form_result" in st.session_state:
         rep, clm, imgs = st.session_state["last_form_result"]
         _render_report(rep, clm, None, cached_images=imgs)
-    else:
-        st.info(
-            "Remplissez le formulaire ci-dessus, joignez vos photos et devis PDF, "
-            "puis cliquez sur **Soumettre et analyser le sinistre**."
-        )
 
 
 def main() -> None:
     st.markdown(_ENTERPRISE_CSS, unsafe_allow_html=True)
-    st.markdown(
-        """
-        <div class="vc-header">
-            <h1>VeriClaim — Poste de Triage & Arbitrage Automobile (Squad ONEX)</h1>
-            <p>Architecture multimodale deterministe : EvidenceStore type et arbitre aveugle</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
 
     base_settings = Settings()
-    runtime_settings, _ = _configure_runtime_settings(base_settings)
+    with st.sidebar:
+        st.title("VeriClaim")
+        st.caption("Poste d'arbitrage automobile — Squad ONEX")
+        mode = st.radio(
+            "Navigation",
+            [
+                "Nouveau sinistre",
+                "Dossiers synthetiques",
+                "Simulations de robustesse",
+                "Import JSON",
+            ],
+        )
+        st.divider()
+
+    runtime_settings = _configure_runtime_settings(base_settings)
     orchestrator = VeriClaimOrchestrator(runtime_settings)
     expected_map = load_expected_results(runtime_settings.synthetic_dir / "expected-results.json")
 
     with st.sidebar:
         st.caption(
-            f"LLM : `{orchestrator.llm_provider.name}` | "
+            f"Texte/Doc : `{orchestrator.llm_provider.name}`\n\n"
             f"Vision : `{orchestrator.vision_provider.name}`"
         )
-        st.divider()
-        st.header("Navigation")
-        mode = st.radio(
-            "Mode d'utilisation",
-            [
-                "Nouveau sinistre (Formulaire)",
-                "Dossiers synthetiques officiels",
-                "Simulation de perturbation",
-                "Importer un dossier JSON",
-            ],
-        )
 
-    if mode == "Nouveau sinistre (Formulaire)":
+    st.markdown(
+        f"""
+        <div class="vc-topbar">
+            <div>
+                <h1 class="vc-topbar-title">VeriClaim — Instruction & Arbitrage Sinistres</h1>
+                <p class="vc-topbar-sub">
+                    Pipeline multimodal deterministe avec EvidenceStore type et arbitre aveugle
+                </p>
+            </div>
+            <div class="vc-pills">
+                <span class="vc-pill">LLM : {orchestrator.llm_provider.name}</span>
+                <span class="vc-pill">Vision : {orchestrator.vision_provider.name}</span>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    if mode == "Nouveau sinistre":
         _render_interactive_claim_form(orchestrator, runtime_settings)
 
-    elif mode == "Dossiers synthetiques officiels":
+    elif mode == "Dossiers synthetiques":
         cases = list_available_case_ids(runtime_settings)
         default_idx = cases.index("CLM-SYN-001") if "CLM-SYN-001" in cases else 0
         selected_id = st.sidebar.selectbox("Identifiant du sinistre", cases, index=default_idx)
@@ -693,7 +760,7 @@ def main() -> None:
         report = orchestrator.process_claim(claim, base_dir=base_dir)
         _render_report(report, claim, expected_map.get(selected_id))
 
-    elif mode == "Simulation de perturbation":
+    elif mode == "Simulations de robustesse":
         perturbation = st.sidebar.selectbox(
             "Scenario de perturbation sur CLM-SYN-001",
             [

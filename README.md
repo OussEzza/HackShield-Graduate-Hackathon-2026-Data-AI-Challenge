@@ -36,7 +36,7 @@ FormExtractor           ImageExtractor              DocumentExtractor
             +------------------+------------------+
             v                                     v
       PolicyAnalyzer                        ConsistencyAuditor
-   (TF-IDF + regles C-01..C-05)            (dates, montants, zones)
+   (BM25+TF-IDF+RRF + C-01..05)          (dates, montants, zones)
             |                                     |
             +------------------+------------------+
                                v
@@ -74,7 +74,7 @@ FormExtractor           ImageExtractor              DocumentExtractor
 - **pdfplumber** (extraction texte multi-pages de devis PDF) & **defusedxml** (analyse sécurisée SVG sans risque XXE)
 - **OpenCV (`opencv-python-headless`)** + **Pillow** + **NumPy** (contrôle qualité netteté/luminosité/résolution et repli local)
 - **RAG Contractuel Hybride (`policy_rag.py`)** : Okapi **BM25** + **TF-IDF (`scikit-learn`)** + **Reciprocal Rank Fusion (RRF)** + règles déterministes
-- **pytest**, **Ruff**, **Bandit**, **pip-audit**, **Matplotlib**, **fpdf2**
+- **pytest**, **Ruff**, **Bandit**, **pip-audit**, **Matplotlib**
 
 ---
 
@@ -98,6 +98,7 @@ FormExtractor           ImageExtractor              DocumentExtractor
 │   ├── synthetic-decisions.json       # Decisions sur CLM-SYN-001..004
 │   ├── evaluation-summary.json        # Metriques completes machine-readable
 │   ├── evaluation-report.md           # Synthese lisible des evaluations
+│   ├── vehide-training-metrics.json   # Metriques YOLOv8n VehiDE (Colab T4 + CPU ONNX)
 │   └── figures/                       # Diagramme d'architecture et graphiques d'evaluation
 ├── src/vericlaim/
 │   ├── analysis/                      # policy_rag.py, policy_engine.py, consistency_auditor.py, fraud_engine.py

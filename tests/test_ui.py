@@ -23,14 +23,14 @@ def test_streamlit_app_renders_form_and_official_cases_without_exception(
     at.run()
     assert not at.exception
 
-    # Default mode is "Nouveau sinistre (Formulaire)" -> submit default form
+    # Default mode is "Nouveau sinistre" -> submit default form
     assert len(at.button) >= 1
     at.button[0].click().run()
     assert not at.exception
     assert len(at.metric) >= 4
 
-    # Switch navigation radio to "Dossiers synthetiques officiels"
-    at.sidebar.radio[0].set_value("Dossiers synthetiques officiels").run()
+    # Switch navigation radio to "Dossiers synthetiques"
+    at.sidebar.radio[0].set_value("Dossiers synthetiques").run()
     assert not at.exception
     assert len(at.metric) >= 4
 

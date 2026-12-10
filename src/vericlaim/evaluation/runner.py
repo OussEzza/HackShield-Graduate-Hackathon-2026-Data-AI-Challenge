@@ -24,7 +24,7 @@ from vericlaim.evaluation.benchmark_cases import (
 )
 from vericlaim.ingestion import load_expected_results, load_synthetic_claims
 from vericlaim.pipeline import VeriClaimOrchestrator
-from vericlaim.providers import LocalOpenCVVisionProvider
+from vericlaim.providers import LocalDeterministicLLMProvider, LocalOpenCVVisionProvider
 from vericlaim.schemas import ClaimProcessingReport
 
 
@@ -378,9 +378,13 @@ def _generate_figures(
 
 def run_full_evaluation(settings: Settings | None = None) -> dict[str, Any]:
     """Execute starter dev, independent holdout, and perturbation suites and write results."""
-    cfg = settings or Settings()
+    cfg = settings or Settings(llm_provider="local")
     # Keep cartoon OpenCV benchmarks deterministic even when real VehiDE weights exist
-    orchestrator = VeriClaimOrchestrator(cfg, vision_provider=LocalOpenCVVisionProvider())
+    orchestrator = VeriClaimOrchestrator(
+        cfg,
+        llm_provider=LocalDeterministicLLMProvider(),
+        vision_provider=LocalOpenCVVisionProvider(),
+    )
     cfg.results_dir.mkdir(parents=True, exist_ok=True)
 
     # 1. Starter synthetic dataset (CLM-SYN-001..004)
