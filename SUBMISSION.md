@@ -10,16 +10,15 @@
 - [x] cas d'erreur ou de revue humaine (`CLM-SYN-002`, `CLM-SYN-003` + 10 perturbations testees) ;
 - [x] evaluation avec protocole et chiffres (`results/evaluation-summary.json`, `results/evaluation-report.md`) ;
 - [x] limites, cout, latence et risques documentes (`README.md`, `report/Rapport_VeriClaim_ONEX.pdf`) ;
-- [ ] presentation de 5 a 8 minutes (a presenter lors de la soutenance, appuyee sur l'UI Streamlit et le rapport) ;
+- [ ] presentation de 5 a 8 minutes (a presenter lors de la soutenance, appuyee sur le Portail Web AXA VeriClaim, l'UI Streamlit et le rapport PDF) ;
 - [x] aucune donnee personnelle ni secret dans le depot (verifie via `bandit`, `.gitignore` et audit Git).
 
 ## Format de demonstration
 
-1. Presenter le dossier entrant (`CLM-SYN-001` ou upload personnalise dans Streamlit).
-2. Montrer les sorties des specialistes (onglet `EvidenceStore & Pieces`).
-3. Montrer l'EvidenceStore et les identifiants de preuves `ev-*`.
-4. Afficher la decision, les citations `C-*`/`ev-*` et le score de fraude.
-5. Executer un cas degrade (`CLM-SYN-002`, `CLM-SYN-003` ou le mode *Simulation de perturbation* integre) et expliquer le comportement attendu.
+1. Presenter le dossier entrant (`CLM-SYN-001` ou declaration personnalisee photo + devis PDF dans le Portail Web AXA VeriClaim `http://127.0.0.1:8000`).
+2. Montrer les sorties des specialistes et l'`EvidenceStore` avec les identifiants `ev-*` (onglets `Synthese & Pieces`, `Audit Technique`, `Garanties & Contrat`, `Similaires (3)`).
+3. Afficher la decision, les citations verifiees `C-*`/`ev-*`, le score de fraude et l'`Assistant IA` ancre sur l'`EvidenceStore`.
+4. Executer un cas degrade (`CLM-SYN-002`, `CLM-SYN-003` ou le *Laboratoire de resilience* en 1 clic) et valider une decision gestionnaire dans le tiroir `Statuer` (PV PDF / Imprimer, Export JSON, Copier).
 
 ## Questions de soutenance
 

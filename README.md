@@ -186,7 +186,7 @@ Puis ouvrez :
 - **Documentation OpenAPI / Swagger :** `http://127.0.0.1:8000/docs`
 
 Le portail web comprend :
-- **Poste Gestionnaire (Master → Detail) :** file des dossiers avec filtres, fiche dédiée plein écran sans défilement superflu, galerie visuelle avec boîtes **YOLOv8n**, jauge de vigilance fraude, **Assistant IA conversationnel** ancré sur l'`EvidenceStore` (tiroir latéral), onglet **Dossiers similaires** (similarité vectorielle TF-IDF + Cosinus), courrier assuré à en-tête AXA, tiroir latéral de **revue humaine** (export PV JSON) et onglet **Audit Technique (`EvidenceStore`)** ;
+- **Poste Gestionnaire (Master → Detail) :** file des dossiers avec filtres, fiche dédiée plein écran sans défilement superflu, galerie visuelle avec boîtes **YOLOv8n**, jauge de vigilance fraude, **Assistant IA conversationnel** ancré sur l'`EvidenceStore` (tiroir latéral), onglet **Dossiers similaires** (similarité vectorielle TF-IDF + Cosinus), courrier assuré à en-tête AXA, tiroir latéral de **revue humaine** (`Valider la décision`, `PV PDF / Imprimer`, `Export JSON` et `Copier`) et onglet **Audit Technique (`EvidenceStore`)** ;
 - **Laboratoire de résilience (1 clic) :** simulation en direct de pièce manquante (`C-03`), devis antidaté + montant gonflé (`C-04`) et photo PNG corrompue (`invalid_input`) ;
 - **Déclarer un sinistre (assistant 3 étapes) :** sélection de police (catalogue ou police personnalisée), circonstances, glisser-déposer de photos et devis PDF/TXT ;
 - **Performance & IA :** tableau de bord des métriques d'évaluation, mAP@0.5 par classe VehiDE et graphiques zoomables ;
