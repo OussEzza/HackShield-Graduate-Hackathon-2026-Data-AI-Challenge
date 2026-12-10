@@ -18,6 +18,7 @@ const state = {
   cases: [],
   policies: [],
   currentPayload: null,
+  humanDecisions: {},
   selectedPhotos: [],
   selectedDocs: [],
   benchmarkLoaded: false,
@@ -661,6 +662,14 @@ function renderDetailPage(payload) {
     `
     : `<p style="margin:8px 0 0;color:var(--ok-text);font-weight:600;">✓ Cohérence vérifiée entre le formulaire, les photos, le devis et le contrat.</p>`;
 
+  const recordedReview = state.humanDecisions[report.claim_id];
+  const recordedReviewStrip = recordedReview
+    ? `<div class="disclaimer-box" style="background:var(--ok-bg);border-left-color:var(--ok-accent);color:var(--ok-text);margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+         <div><strong>✓ Décision gestionnaire enregistrée :</strong> ${esc(recordedReview.human_decision)} · par <code>${esc(recordedReview.reviewer_id)}</code> (${esc(recordedReview.reviewed_at_local)})</div>
+         <button type="button" class="btn btn-secondary btn-sm" id="btn-reopen-review">Modifier / Exporter PV</button>
+       </div>`
+    : '';
+
   root.innerHTML = `
     <div class="detail-topbar">
       <nav class="breadcrumb" aria-label="Fil d'Ariane">
@@ -678,6 +687,7 @@ function renderDetailPage(payload) {
     </div>
 
     ${scenarioStrip}
+    ${recordedReviewStrip}
 
     <div class="verdict-compact ${meta.cssClass}">
       <div>
@@ -969,6 +979,9 @@ function renderDetailPage(payload) {
 
   // Topbar primary action (Slide-over Review Drawer, Assistant IA Drawer, OR Jump to Letter tab)
   document.getElementById('btn-open-review-drawer')?.addEventListener('click', () => {
+    openReviewDrawer(payload);
+  });
+  document.getElementById('btn-reopen-review')?.addEventListener('click', () => {
     openReviewDrawer(payload);
   });
   document.getElementById('btn-open-qa-drawer')?.addEventListener('click', () => {
@@ -1610,28 +1623,97 @@ document.addEventListener('DOMContentLoaded', async () => {
     btn.addEventListener('click', () => openPerturbation(btn.dataset.perturb));
   });
 
-  // Slide-over Review Drawer PV export
-  document.getElementById('btn-drawer-export-pv')?.addEventListener('click', () => {
+  // Slide-over Review Drawer multi-action helpers (Validate + Printable AXA PDF + JSON + Copy)
+  const buildHumanAuditRecord = () => {
     const payload = state.currentPayload;
-    if (!payload) return;
+    if (!payload) return null;
     const dec = payload.report.decision;
-    const auditRecord = {
+    const now = new Date();
+    return {
       claim_id: payload.report.claim_id,
       automated_route: dec.route,
       automated_fraud_score: dec.fraud_score,
-      reviewer_id: document.getElementById('drawer-hr-id')?.value || 'GEST-AXA-ONEX-01',
-      human_decision: document.getElementById('drawer-hr-action')?.value,
-      reviewer_notes: document.getElementById('drawer-hr-notes')?.value,
+      reviewer_id: document.getElementById('drawer-hr-id')?.value?.trim() || 'GEST-AXA-ONEX-01',
+      human_decision: document.getElementById('drawer-hr-action')?.value || '',
+      reviewer_notes: document.getElementById('drawer-hr-notes')?.value?.trim() || '',
       verified_citations: dec.citations,
-      reviewed_at_utc: new Date().toISOString(),
+      reviewed_at_utc: now.toISOString(),
+      reviewed_at_local: now.toLocaleString('fr-FR'),
     };
+  };
+
+  document.getElementById('btn-drawer-confirm')?.addEventListener('click', () => {
+    const rec = buildHumanAuditRecord();
+    if (!rec || !state.currentPayload) return;
+    state.humanDecisions[rec.claim_id] = rec;
+    document.getElementById('review-drawer').close();
+    renderDetailPage(state.currentPayload);
+    showToast(`Décision enregistrée pour ${rec.claim_id}.`);
+  });
+
+  document.getElementById('btn-drawer-export-pv')?.addEventListener('click', () => {
+    const rec = buildHumanAuditRecord();
+    if (!rec) return;
+    const { reviewed_at_local: _ignored, ...cleanJson } = rec;
     downloadText(
-      JSON.stringify(auditRecord, null, 2),
-      `${payload.report.claim_id}_pv_revue_humaine.json`,
+      JSON.stringify(cleanJson, null, 2),
+      `${rec.claim_id}_pv_revue_humaine.json`,
       'application/json'
     );
-    document.getElementById('review-drawer').close();
-    showToast('Procès-verbal d\'audit téléchargé.');
+    showToast('PV d\'audit JSON téléchargé.');
+  });
+
+  document.getElementById('btn-drawer-copy-summary')?.addEventListener('click', async () => {
+    const rec = buildHumanAuditRecord();
+    if (!rec) return;
+    const summary = [
+      `AXA VeriClaim — Procès-Verbal de Revue Humaine (${rec.claim_id})`,
+      `Gestionnaire : ${rec.reviewer_id} | Date : ${rec.reviewed_at_local}`,
+      `Décision : ${rec.human_decision}`,
+      `Routage initial : ${rec.automated_route} (indice vigilance : ${Math.round(rec.automated_fraud_score * 100)} %)`,
+      `Motif & preuves : ${rec.reviewer_notes}`,
+      `Citations vérifiées : ${rec.verified_citations.join(', ')}`,
+    ].join('\n');
+    try {
+      await navigator.clipboard.writeText(summary);
+      showToast('Résumé du PV copié dans le presse-papiers.');
+    } catch {
+      downloadText(summary, `${rec.claim_id}_pv_revue_humaine.txt`, 'text/plain;charset=utf-8');
+      showToast('PV téléchargé en texte (.txt).');
+    }
+  });
+
+  document.getElementById('btn-drawer-print-pdf')?.addEventListener('click', () => {
+    const rec = buildHumanAuditRecord();
+    if (!rec) return;
+    const win = window.open('', '_blank', 'width=860,height=720');
+    if (!win) {
+      showToast('Autorisez les fenêtres pop-up pour imprimer le PV PDF.');
+      return;
+    }
+    win.document.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>PV AXA VeriClaim — ${esc(rec.claim_id)}</title>
+      <style>
+        body{font-family:'Source Sans 3',system-ui,sans-serif;color:#111827;margin:36px;line-height:1.55;}
+        .hdr{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #00008F;padding-bottom:14px;margin-bottom:22px;}
+        .title{font-family:Georgia,serif;font-size:20px;color:#00008F;margin:0;}
+        .meta{font-size:13px;color:#4B5563;}
+        .box{background:#F8FAFC;border:1px solid #CBD5E1;border-radius:8px;padding:16px 18px;margin-bottom:16px;}
+        .lbl{font-size:11px;font-weight:700;text-transform:uppercase;color:#64748B;letter-spacing:.05em;}
+        .val{font-size:15px;font-weight:700;color:#070E40;margin-top:3px;}
+        .pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
+        .pill{padding:3px 9px;border-radius:999px;font-family:monospace;font-size:12px;background:#EEF1FA;color:#00008F;border:1px solid #C7D2FE;}
+        @media print{.no-print{display:none;}}
+      </style></head><body>
+      <div class="hdr">
+        <div><h1 class="title">AXA VeriClaim — Procès-Verbal de Revue Humaine</h1><div class="meta">Dossier ${esc(rec.claim_id)} · Squad ONEX · Horodatage : ${esc(rec.reviewed_at_local)}</div></div>
+        <img src="${window.location.origin}/static/assets/axa-logo.svg" alt="AXA" width="44" height="44">
+      </div>
+      <div class="box"><div class="lbl">Décision gestionnaire retenue</div><div class="val">${esc(rec.human_decision)}</div><div class="meta" style="margin-top:6px;">Gestionnaire : <strong>${esc(rec.reviewer_id)}</strong> · Routage IA initial : ${esc(rec.automated_route)} (vigilance ${Math.round(rec.automated_fraud_score * 100)} %)</div></div>
+      <div class="box"><div class="lbl">Motif de vérification &amp; commentaires d'audit</div><p style="margin:6px 0 0;white-space:pre-wrap;">${esc(rec.reviewer_notes)}</p></div>
+      <div class="box"><div class="lbl">Citations contractuelles et preuves EvidenceStore vérifiées</div><div class="pills">${rec.verified_citations.map((c) => `<span class="pill">${esc(c)}</span>`).join('')}</div></div>
+      <button class="no-print" onclick="window.print()" style="background:#00008F;color:#fff;border:0;padding:10px 18px;border-radius:6px;font-weight:700;cursor:pointer;">Imprimer / Enregistrer en PDF</button>
+    </body></html>`);
+    win.document.close();
   });
 
   // Settings modal

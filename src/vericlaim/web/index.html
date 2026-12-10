@@ -345,9 +345,16 @@
         <div id="drawer-hr-cites" class="citation-pills"></div>
       </div>
     </div>
-    <div class="dialog-footer">
-      <button type="button" class="btn btn-secondary" data-close-dialog="review-drawer">Fermer</button>
-      <button type="button" class="btn btn-primary" id="btn-drawer-export-pv">Exporter le PV d'audit (JSON)</button>
+    <div class="dialog-footer" style="flex-wrap:wrap;justify-content:space-between;">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-drawer-print-pdf" title="Ouvrir le PV officiel prêt à imprimer ou enregistrer en PDF">PV PDF / Imprimer</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-drawer-export-pv" title="Télécharger la trace structurée JSON">Export JSON</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-drawer-copy-summary" title="Copier le résumé pour e-mail ou CRM">Copier</button>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button type="button" class="btn btn-ghost btn-sm" data-close-dialog="review-drawer">Fermer</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-drawer-confirm">Valider la décision</button>
+      </div>
     </div>
   </dialog>
 
