@@ -87,8 +87,10 @@ FormExtractor           ImageExtractor              DocumentExtractor
 │   ├── sample-claim/                  # Dossier de demonstration CLM-DEMO-001
 │   ├── synthetic-dataset/             # 4 dossiers synthetiques, polices et contrat C-01..C-05
 │   └── vehide/README.md               # Instructions d'acquisition locale de VehiDE (Apache 2.0)
+├── models/
+│   └── vehide_classes.json            # 7 classes VehiDE (poids .onnx locaux non commites)
 ├── notebooks/
-│   └── train_vehide_yolov8_colab.ipynb # Notebook Colab GPU pour entrainer YOLOv8 sur VehiDE
+│   └── train_vehide_yolov8_colab.ipynb # Notebook Colab GPU pour entrainer YOLOv8n sur VehiDE
 ├── report/
 │   └── Rapport_VeriClaim_ONEX.pdf     # Rapport technique final
 ├── results/
@@ -112,7 +114,7 @@ FormExtractor           ImageExtractor              DocumentExtractor
 │   ├── logging_utils.py
 │   ├── schemas.py
 │   └── security.py
-├── tests/                             # 28 tests automatises (pytest)
+├── tests/                             # 29 tests automatises (pytest)
 ├── pyproject.toml
 ├── requirements.txt
 └── .env.example
@@ -188,9 +190,16 @@ Les mesures complètes sont enregistrées dans [results/evaluation-summary.json]
 
 | Jeu de test | Cas | Exactitude décision | Exactitude routage | Taux revue humaine | Citations valides | Fraude F1 | Latence moy. / p95 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Jeu synthétique officiel (`CLM-SYN-001..004`) | 4 | 100.0% | 100.0% | 50.0% | 100.0% | 1.00 | 14.53 ms / 30.76 ms |
-| Jeu holdout synthétique (PDF + PNG générés) | 13 | 92.3% | 92.3% | 46.2% | 100.0% | 1.00 | 26.86 ms / 55.38 ms |
-| Suite de perturbations & sécurité | 10 | 100.0% | 100.0% | 100.0% | 100.0% | 1.00 | 21.81 ms / 37.66 ms |
+| Jeu synthétique officiel (`CLM-SYN-001..004`) | 4 | 100.0% | 100.0% | 50.0% | 100.0% | 1.00 | 12.07 ms / 16.66 ms |
+| Jeu holdout synthétique (PDF + PNG générés) | 13 | 92.3% | 92.3% | 46.2% | 100.0% | 1.00 | 37.15 ms / 83.22 ms |
+| Suite de perturbations & sécurité | 10 | 100.0% | 100.0% | 100.0% | 100.0% | 1.00 | 54.51 ms / 121.75 ms |
+
+### Détecteur visuel YOLOv8n entraîné sur VehiDE (Colab T4 GPU → ONNX CPU)
+
+- **Jeu :** **11 607** images d'entraînement et **2 322** images de validation (**6 030** instances, **7** classes de dommages VehiDE, 25 époques en 1,57 h sur Tesla T4).
+- **Performance globale :** Precision **51,8 %** | Rappel **42,4 %** | **mAP@0.5 = 42,1 %** | **mAP@0.5:0.95 = 25,9 %**.
+- **Classes fortes vs. subtiles :** Vitrage brisé `vo_kinh` (**75,2 %** mAP@0.5) et pièce manquante `mat_bo_phan` (**60,0 %**) contre rayures `tray_son` (**25,7 %**) et bosses `mop_lom` (**21,5 %**), justifiant la revue humaine sur les sinistres ambigus.
+- **Inférence locale CPU (`models/vehide_yolov8.onnx`, 12,2 Mo) :** **1 409 ms** en moyenne par photo via `onnxruntime` (`3,3 ms` sur GPU T4). Le fichier `.onnx` est ignoré dans Git (`.gitignore`) ; relancez le notebook Colab ou placez le fichier localement dans `models/vehide_yolov8.onnx`.
 
 *Note méthodologique : ces jeux comportent un nombre limité de cas synthétiques (4 cas de référence, 13 cas holdout, 10 perturbations) et valident la cohérence logicielle et contractuelle du prototype plutôt qu'une généralisation statistique en production.*
 
@@ -205,7 +214,7 @@ Les mesures complètes sont enregistrées dans [results/evaluation-summary.json]
 
 ## Limites connues
 
-1. **Analyse d'images matricielles locale :** sur CPU local sans poids YOLO/VehiDE téléchargés ni VLM externe, l'analyseur OpenCV (`LocalOpenCVVisionProvider`) mesure la qualité (résolution, flou Laplacien, luminosité) et des indices de saillance, mais ne localise pas finement chaque pièce de carrosserie (contrairement aux illustrations SVG structurées ou à un modèle entraîné sur VehiDE).
+1. **Rappel sur dommages subtils en vision locale :** le modèle léger `YOLOv8n` (3,1 M paramètres) atteint 75,2 % mAP@0.5 sur vitrages brisés et 60,0 % sur pièces manquantes, mais reste limité à 21,5–25,7 % sur les bosses et rayures légères. Sans poids `.onnx` installés localement ni VLM externe, le système bascule sur l'heuristique OpenCV.
 2. **Modalité audio :** le schéma `EvidenceStore` accepte `source_type="audio"`, mais la transcription vocale (Whisper) n'est pas activée dans cette version CPU afin de garantir une chaîne fiable, testée et rapide sur les modalités formulaire, image et document PDF/TXT.
 3. **Sur-escalade prudente sur chocs d'angle :** comme observé sur le cas `CLM-HLD-013`, un choc touchant deux zones adjacentes (ex. pare-chocs avant et aile avant gauche) déclenche par prudence une revue humaine pour discordance de zone.
 4. **Artefact du jeu synthétique `CLM-SYN-004` :** le cas de départ réutilise `repair-estimate.txt` (1 850 EUR, 2026-11-18) pour une panne mécanique déclarée à 3 100 EUR le 2026-11-28. Le moteur applique une pondération réduite (facteur d'exposition `0.20`) sur les sinistres exclus au titre de `C-02` (exposition financière nulle) afin d'éviter un faux positif de fraude tout en conservant une trace d'audit.
